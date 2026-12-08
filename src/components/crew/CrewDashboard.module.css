@@ -1,0 +1,27 @@
+.dashboard {
+  display: grid;
+  gap: 22px;
+}
+
+.column {
+  min-width: 0;
+}
+
+.briefing {
+  margin-block-end: 16px;
+}
+
+.mission {
+  position: relative;
+  margin: -22px 8px 0;
+}
+
+@media (min-width: 680px) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+
+  .mission {
+    margin-inline: 12px;
+  }
+}

@@ -1,8 +1,17 @@
 # Crew Link
 
-do the essential now it should be app not website don t use typescript use react only u can have everything hardcoded for now no need to add anything just purely design okay?
+Day Ones is a mobile-first crew app prototype. The UI is React and JavaScript, served by Vite. Missions, messages, and preferences use demo data and reset when the app reloads.
 
-(Agreed: it's built as a mobile-first React app that installs to the home screen on iPhone and Android, not a native store app and not a website-style layout. Design only, everything hardcoded, no backend yet. Don't use Rockstar's actual fonts, icons, sounds, wallpapers or textures. Match the layout, spacing, gradients, banners and animation feel of the attached screenshots as closely as possible with original icons and art, a free condensed bold font for headings (like the GTA Art Deco Condensed Bold look), Poppins for body text, and original menu click, notification and mission passed sounds in the same spirit.)
+## Run locally
+
+- `npm ci` installs the dependencies.
+- `npm run dev` starts Vite.
+- `npm test` runs the app and crew rule tests.
+- `npm run build` builds the app into `dist/`.
+
+Serve the build over HTTPS to add it to your phone home screen. It launches in standalone mode from its app icon.
+
+## Product roadmap
 
 GTA VI — Private Crew App
 A private real-life multiplayer experience for 2–6 friends, available on iOS and Android. The objective is to recreate the GTA VI interface and mechanics as closely as possible, rather than creating a generic neon-themed app.

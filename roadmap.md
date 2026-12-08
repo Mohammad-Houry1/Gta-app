@@ -9,6 +9,8 @@
 - [x] XP, statistics and mission history.
 - [x] Verify mobile and desktop flows.
 
-## Future connected functionality (not part of design prototype)
-- [ ] Private authentication, persistent invitations, live GPS, real push notifications (requires connected services).
+## Release goal
+- [ ] Private installation on the crew's iPhone and Android phones.
+- [ ] Shared missions, private invites, and phone notifications for reminders and crew activity.
+- [ ] Opt-in live location, shared waypoints, proximity alerts, and Ghost Mode.
 - [ ] Full memories, expenses, voting, recurring/secret missions, leaderboards, favorites, and recaps.

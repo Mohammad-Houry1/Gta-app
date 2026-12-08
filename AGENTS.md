@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Crew prototype architecture
-- Author feature screens and data in React JavaScript under `src/components/crew`; retain TanStack TypeScript bootstrap for framework compatibility.
-- Keep prototype actions in memory and label account/invitation previews; no backend or service worker is included in this design-only version.
-- Home-screen support uses a manifest and app icons only; do not add offline caching without an explicit request.
+- Author feature screens and data in React JavaScript under `src/components/crew`. Use the Vite React entry point and CSS modules for component-level styles.
+- Keep demo actions in memory and label account and invitation previews.
+- Home-screen support uses a manifest and app icons. Keep notifications and location simulated in this frontend phase.
 - Centralize crew palette and original art references in global CSS; all app interactions use the shared Button component.

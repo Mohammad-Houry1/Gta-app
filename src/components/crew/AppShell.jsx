@@ -23,13 +23,14 @@ export default function AppShell({ tab, onTabChange, onNotifications, onProfile,
 
   return (
     <div className={styles.shell} data-screen={tab}>
-      <div className="ambient-art" aria-hidden="true" />
       <header className={styles.header}>
         <div className={styles.wordmark}>
           <Shield size={22} aria-hidden="true" />
           <div>
             <strong>Day Ones</strong>
-            <span>Beirut <span aria-hidden="true">·</span> Private crew</span>
+            <span>
+              Beirut <span aria-hidden="true">·</span> Private crew
+            </span>
           </div>
         </div>
         <div className={styles.headerActions}>

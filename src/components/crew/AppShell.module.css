@@ -10,7 +10,11 @@
   block-size: 100dvh;
   max-inline-size: 840px;
   margin-inline: auto;
-  background: var(--gradient-app);
+  background: var(--shell-background);
+}
+
+.shell[data-screen="settings"] {
+  background: var(--gradient-settings);
 }
 
 .header,
@@ -69,6 +73,7 @@
   min-block-size: 0;
   overflow: auto;
   overscroll-behavior-y: contain;
+  scrollbar-width: none;
 }
 
 .screen {
@@ -132,8 +137,8 @@
 }
 
 .nav button[aria-current="page"] {
-  background: var(--accent);
-  color: var(--foreground);
+  background: color-mix(in oklch, var(--primary), transparent 88%);
+  color: var(--primary);
 }
 
 .nav button[aria-current="page"]::before {

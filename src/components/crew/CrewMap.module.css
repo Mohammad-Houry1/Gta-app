@@ -1,0 +1,203 @@
+.map {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  block-size: clamp(290px, 54dvh, 500px);
+  background: var(--map-water);
+  border: 1px solid var(--border);
+}
+
+.compact {
+  block-size: clamp(214px, 31dvh, 286px);
+}
+
+.world {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: scale(var(--map-scale));
+  transition: transform 260ms ease;
+}
+
+.water {
+  fill: var(--map-water);
+}
+.land {
+  fill: var(--map-land);
+}
+.coast {
+  stroke: var(--map-coast);
+  stroke-width: 9;
+  fill: none;
+}
+.shallows {
+  stroke: var(--map-shallows);
+  stroke-width: 1;
+  fill: none;
+}
+.park {
+  fill: var(--map-park);
+}
+.blocks {
+  fill: var(--map-blocks);
+}
+.streets {
+  stroke: var(--map-streets);
+  stroke-width: 4;
+  fill: none;
+}
+.avenues {
+  stroke: var(--map-coast);
+  stroke-width: 6;
+  fill: none;
+}
+
+.route,
+.routeOutline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.routeOutline {
+  stroke: var(--background);
+  stroke-opacity: 0.55;
+  stroke-width: 10;
+}
+.route {
+  stroke: var(--primary);
+  stroke-width: 6;
+}
+
+.place {
+  fill: var(--map-ink);
+  paint-order: stroke;
+  stroke: var(--map-land);
+  stroke-width: 2.5px;
+  font: 700 15px var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+
+.sea {
+  fill: var(--map-foam);
+  font: 600 10px var(--font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.karim circle,
+.sarah circle,
+.waypoint circle:first-child,
+.location circle {
+  stroke: var(--background);
+  stroke-width: 2px;
+}
+
+.karim circle {
+  fill: var(--success);
+}
+.sarah circle {
+  fill: var(--highlight);
+}
+.karim text,
+.sarah text {
+  fill: var(--background);
+  font: 700 14px var(--font-display);
+}
+
+.waypoint circle:first-child {
+  fill: var(--primary);
+}
+.waypoint circle:last-child,
+.location circle {
+  fill: var(--background);
+}
+.location path {
+  fill: var(--foreground);
+}
+
+.hud {
+  position: absolute;
+  inset: 8px 8px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.radar,
+.mapLink,
+.compass,
+.controls button,
+.waypointButton {
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.radar,
+.mapLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 10px;
+  text-transform: uppercase;
+  font: 600 0.875rem/1 var(--font-display);
+  letter-spacing: 0.035em;
+}
+
+.radar {
+  min-height: 29px;
+}
+
+.compass {
+  position: absolute;
+  inset: 50px auto auto 8px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  font: 700 0.875rem/1 var(--font-display);
+}
+
+.controls {
+  position: absolute;
+  inset: 50px 8px auto auto;
+  display: grid;
+  gap: 4px;
+}
+
+.controls button:disabled {
+  opacity: 0.64;
+}
+
+.waypointButton {
+  position: absolute;
+  inset: auto 8px 8px;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 47px;
+  padding: 6px 10px;
+  text-align: start;
+}
+
+.waypointButton svg,
+.waypointButton strong {
+  color: var(--primary);
+}
+
+.waypointButton strong {
+  margin-inline-start: auto;
+}
+
+.waypointButton small {
+  display: block;
+  margin-block-start: 3px;
+  color: var(--muted-foreground);
+  font: 400 0.6875rem/1 var(--font-sans);
+}
