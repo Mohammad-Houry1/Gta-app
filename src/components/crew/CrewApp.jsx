@@ -8,7 +8,32 @@ import { RelationshipChange } from "./CrewSymbols";
 import { Portrait } from "./CrewUI";
 import { HudMinimap } from "./CrewMap";
 import InstallPrompt from "./InstallPrompt";
-import { crew, initialMissions, audioCue } from "./data";
+import { crew, crewRank, initialMissions, audioCue } from "./data";
+import { crewMembers, supabase } from "./supabase";
+import useCrewMissions from "./useCrewMissions";
+import useCrewPresence from "./useCrewPresence";
+
+// useState that survives a reload, kept in this phone's storage.
+function useStoredState(key, initial) {
+  const [value, setValue] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`crew-link:${key}`);
+      return saved === null ? initial : JSON.parse(saved);
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    localStorage.setItem(`crew-link:${key}`, JSON.stringify(value));
+  }, [key, value]);
+  return [value, setValue];
+}
+
+// A phone notification, when the app is in the background and allowed to.
+function systemAlert(title, body) {
+  if (document.hidden && window.Notification?.permission === "granted")
+    new Notification(title, { body, icon: "/icon-192.png" });
+}
 
 const initialMessages = [
   { name: "Karim", text: "Usual spot tonight?", time: "10:42 PM" },
@@ -32,13 +57,21 @@ export default function CrewApp() {
   const [modal, setModal] = useState(null);
   const [selectedId, setSelectedId] = useState(0);
   const [accountName, setAccountName] = useState("");
+  const [userId, setUserId] = useState(null);
+  const signedIn = Boolean(userId);
+  const [recovering, setRecovering] = useState(false);
+  // Real crew from the server once signed in; null shows the sample crew.
+  const [roster, setRoster] = useState(null);
   const [favorCompleted, setFavorCompleted] = useState(false);
   const [missions, setMissions] = useState(initialMissions);
-  const [sound, setSound] = useState(false);
-  const [ghost, setGhost] = useState(false);
+  // Settings are remembered on this phone.
+  const [sound, setSound] = useStoredState("sound", false);
+  const [ghost, setGhost] = useStoredState("ghost", false);
+  const [push, setPush] = useStoredState("push", true);
+  const [availability, setAvailability] = useStoredState("availability", "Available");
   const [mapTarget, setMapTarget] = useState(null);
-  const [push, setPush] = useState(true);
-  const [proximityAlerts, setProximityAlerts] = useState(true);
+  // The spot "Meet up here" on the map hands to the new-mission form.
+  const [meetSpot, setMeetSpot] = useState(null);
   const [toast, setToast] = useState(null);
   const [heartPops, setHeartPops] = useState(0);
   const [linked, setLinked] = useState(false);
@@ -50,14 +83,84 @@ export default function CrewApp() {
   const changeWaypoint = useCallback((coordinates) => {
     setMapTarget(coordinates ? { coordinates } : null);
   }, []);
-  const members = crew.map((person) => {
-    if (person.id === 0 && accountName) return { ...person, name: accountName };
-    if (person.id === 1 && favorCompleted) {
-      return { ...person, relationship: Math.min(100, person.relationship + 5) };
+  // Restores the saved session on load and follows sign-in and sign-out.
+  useEffect(() => {
+    if (!supabase) return;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setUserId(session?.user.id ?? null);
+      // The reset-password email link opens the app here: ask for the new password.
+      if (event === "PASSWORD_RECOVERY") {
+        setRecovering(true);
+        setModal("auth");
+      }
+      if (!session) return setRoster(null);
+      // Supabase calls inside this callback can deadlock, so read the crew after it.
+      setTimeout(() =>
+        crewMembers(session.user.id).then((list) => {
+          setRoster(list);
+          if (list?.[0]) setAccountName(list[0].name);
+        }),
+      );
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+  // The sample favor stays with sample Karim until favors come from the server.
+  const favorScore = Math.min(100, crew[1].relationship + (favorCompleted ? 5 : 0));
+  const present = useCrewPresence(userId, roster?.[0]?.crew_id, availability);
+  // Real members have no location, XP or relationship data yet, so those read as empty.
+  const members = roster
+    ? roster.map((profile, index) => ({
+        id: index,
+        userId: profile.id,
+        name: profile.name,
+        role: profile.is_admin ? "Crew admin" : "Crew member",
+        // Online members show the availability they picked in Settings.
+        status: present[profile.id] ?? (profile.is_admin ? "Crew admin" : "Crew member"),
+        online: profile.id in present,
+        distance: index === 0 ? "Your location" : "Location not shared yet",
+        xp: 0,
+        relationship: null,
+      }))
+    : crew.map((person) => {
+        if (person.id === 0 && accountName) return { ...person, name: accountName };
+        if (person.id === 1) return { ...person, relationship: favorScore };
+        return person;
+      });
+  const selected = members[selectedId] ?? members[0];
+  // Signed in: the crew's shared missions from Supabase. Signed out: the local demo.
+  const live = useCrewMissions(userId, roster);
+
+  // Mission alerts: a mission someone else posts shows a toast, and a phone
+  // notification when the app is in the background. Missions already there on
+  // load don't alert.
+  const seenMissions = useRef(null);
+  const liveMissionIds = live.missions.map(({ id }) => id).join();
+  useEffect(() => {
+    if (!signedIn) {
+      seenMissions.current = null;
+      return;
     }
-    return person;
-  });
-  const selected = members[selectedId];
+    if (!liveMissionIds) return;
+    const fresh = live.missions.filter(({ id }) => !seenMissions.current?.has(id));
+    const firstLoad = seenMissions.current === null;
+    seenMissions.current = new Set([...(seenMissions.current ?? []), ...fresh.map(({ id }) => id)]);
+    if (firstLoad || !push) return;
+    for (const { title, date, row } of fresh) {
+      if (row.created_by === userId) continue;
+      notify(`NEW MISSION AVAILABLE · ${title}`);
+      systemAlert("New mission", `${title} · ${date}`);
+    }
+    // Runs when the set of missions changes, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveMissionIds, signedIn]);
+  const shownMissions = signedIn ? live.missions : missions;
+  const shownHistory = signedIn ? live.history : history;
+  // XP from the server's ledger (docs/game-rules.md); signed out, the sample values.
+  const crewXp = signedIn ? live.crewXp : 3450;
+  const rank = signedIn ? crewRank(crewXp) : { level: 4, name: "Day Ones", xp: 3450, next: 5000 };
+  const playerXp = (person) => (signedIn ? live.xpOf(person.userId) : person.xp);
+  // The radar points at the next mission that has a map pin.
+  const missionTarget = shownMissions.find(({ waypoint }) => waypoint)?.waypoint;
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -86,19 +189,23 @@ export default function CrewApp() {
     setFilter("Active");
   }
 
-  function missionAction(id, status) {
-    setMissions((previous) =>
-      previous.map((mission) =>
-        mission.id === id
-          ? { ...mission, status, ready: status === "accepted" ? 3 : mission.ready }
-          : mission,
-      ),
-    );
+  async function missionAction(id, status) {
+    if (signedIn) {
+      if (await live.respond(id, status)) return notify("NOT SAVED · Check your connection");
+    } else
+      setMissions((previous) =>
+        previous.map((mission) =>
+          mission.id === id
+            ? { ...mission, status, ready: status === "accepted" ? 3 : mission.ready }
+            : mission,
+        ),
+      );
     // The full-screen Mission Passed card is hidden for now; outcomes use pop-ups.
     if (status === "accepted") notify("MISSION ACCEPTED · You're in", "star");
     else notify(status === "delayed" ? "MISSION DELAYED · Crew notified" : "INVITATION DECLINED");
   }
 
+  // Signed-out demo only: a shared mission passes through the crew's votes instead.
   function complete(mission, passed) {
     notify(
       passed ? "MISSION PASSED · +250 XP" : "MISSION FAILED · No XP this time",
@@ -119,14 +226,55 @@ export default function CrewApp() {
     }
   }
 
+  // Shared missions: check in, end, confirm or dispute, cancel (docs/game-rules.md).
+  const flowMessages = {
+    checkIn: "CHECKED IN · You're here",
+    end: "MISSION ENDED · The crew confirms next",
+    confirm: "CONFIRMED · Thanks for backing it up",
+    dispute: "DISPUTED · The crew decides",
+    cancel: "MISSION CANCELED",
+  };
+  const flowErrors = {
+    TOO_EARLY: "TOO EARLY · Check-in opens 30 min before",
+    NEED_TWO: "NOT YET · A mission needs 2 people checked in",
+    CANNOT_CANCEL: "CAN'T CANCEL · Only its creator or the admin can",
+  };
+
+  async function missionFlow(kind, mission) {
+    const run = { checkIn: live.checkIn, end: live.end, cancel: live.cancel }[kind];
+    const error = run ? await run(mission.id) : await live.vote(mission.id, kind);
+    if (error) {
+      const code = Object.keys(flowErrors).find((key) => error.message?.includes(key));
+      return notify(flowErrors[code] ?? "NOT SAVED · Check your connection");
+    }
+    notify(flowMessages[kind], kind === "cancel" ? "failed" : "star");
+  }
+
   function send(message) {
     setMessages((previous) => [...previous, { name: "You", text: message, time: "Now" }]);
     audioCue("click", sound);
   }
 
-  function addMission(form, waypoint) {
-    const id = nextMissionId.current++;
+  async function addMission(form, waypoint) {
     const date = new Date(form.get("date"));
+    if (signedIn) {
+      const error = await live.create({
+        title: form.get("title").trim(),
+        description: form.get("description").trim(),
+        starts_at: date.toISOString(),
+        location: form.get("location").trim() || "Dropped waypoint",
+        waypoint_lng: waypoint?.[0] ?? null,
+        waypoint_lat: waypoint?.[1] ?? null,
+        stars: Number(form.get("stars")),
+        type: form.get("type"),
+      });
+      if (error) return notify("MISSION NOT SAVED · Check your connection");
+      setModal(null);
+      goToActiveMissions();
+      notify("NEW MISSION AVAILABLE · Sent to the crew");
+      return;
+    }
+    const id = nextMissionId.current++;
     const mission = {
       id,
       title: form.get("title").trim(),
@@ -146,7 +294,26 @@ export default function CrewApp() {
     notify("MISSION CREATED · Invite preview");
   }
 
-  function replayMission(entry) {
+  async function replayMission(entry) {
+    if (signedIn) {
+      // A replay is the same mission again, one day from now.
+      const { title, description, location, waypoint_lng, waypoint_lat, stars, type } =
+        entry.mission.row;
+      const error = await live.create({
+        title,
+        description,
+        location,
+        waypoint_lng,
+        waypoint_lat,
+        stars,
+        type,
+        starts_at: new Date(Date.now() + 86400000).toISOString(),
+      });
+      if (error) return notify("NOT SAVED · Check your connection");
+      setFilter("Active");
+      notify("MISSION REPLAY AVAILABLE · Tomorrow, same plan");
+      return;
+    }
     const id = nextMissionId.current++;
     const template = initialMissions[0];
     setMissions((previous) => [
@@ -186,20 +353,30 @@ export default function CrewApp() {
         onNotifications={() => setModal("notifications")}
         onProfile={() => openProfile(members[0])}
         profileName={members[0].name}
-        minimap={tab === "crew" || tab === "map" ? null : <HudMinimap ghost={ghost} />}
+        rank={rank}
+        minimap={
+          tab === "crew" || tab === "map" ? null : (
+            <HudMinimap ghost={ghost} demo={!signedIn} target={missionTarget} />
+          )
+        }
       >
         {tab === "crew" && <InstallPrompt />}
         {tab === "crew" && (
           <CrewDashboard
             members={members}
             favorCompleted={favorCompleted}
-            mission={missions[0]}
+            mission={shownMissions[0]}
+            showSamples={!signedIn}
             ghost={ghost}
             linked={linked}
             onInvite={() => setModal("invite")}
-            onCreate={() => setModal("create")}
+            onCreate={() => {
+              setMeetSpot(null);
+              setModal("create");
+            }}
             onMissionAction={missionAction}
             onComplete={complete}
+            onFlow={missionFlow}
             onOpenWaypoint={openMissionWaypoint}
             onMap={() => switchTab("map")}
             onFavor={() => setModal("favor")}
@@ -214,11 +391,15 @@ export default function CrewApp() {
           <Missions
             filter={filter}
             onFilterChange={setFilter}
-            onCreate={() => setModal("create")}
-            missions={missions}
-            history={history}
+            onCreate={() => {
+              setMeetSpot(null);
+              setModal("create");
+            }}
+            missions={shownMissions}
+            history={shownHistory}
             onMissionAction={missionAction}
             onComplete={complete}
+            onFlow={missionFlow}
             onOpenWaypoint={openMissionWaypoint}
             onReplay={replayMission}
           />
@@ -230,17 +411,25 @@ export default function CrewApp() {
             waypoint={mapTarget?.coordinates}
             waypointLabel={mapTarget?.label}
             onWaypointChange={changeWaypoint}
-            notify={notify}
+            demo={!signedIn}
+            nextMission={shownMissions.find(({ waypoint }) => waypoint)}
+            places={signedIn ? live.hotspots : undefined}
+            onMeetUp={(spot) => {
+              setMeetSpot(spot);
+              setModal("create");
+            }}
           />
         )}
         {tab === "radio" && <RadioScreen messages={messages} onSend={send} notify={notify} />}
-        {tab === "progress" && <Progress history={history} />}
+        {tab === "progress" && (
+          <Progress history={shownHistory} rank={rank} crewXp={crewXp} demo={!signedIn} />
+        )}
         {tab === "settings" && (
           <SettingsScreen
             push={push}
-            setPush={setPush}
-            proximityAlerts={proximityAlerts}
-            setProximityAlerts={setProximityAlerts}
+            availability={availability}
+            setAvailability={setAvailability}
+            demo={!signedIn}
             sound={sound}
             setSound={setSound}
             ghost={ghost}
@@ -248,11 +437,22 @@ export default function CrewApp() {
             accountName={accountName}
             onAccount={() => {
               if (accountName) {
+                supabase?.auth.signOut();
+                setRoster(null);
                 setAccountName("");
-                notify("DEMO PROFILE SIGNED OUT");
+                notify("SIGNED OUT");
               } else setModal("auth");
             }}
-            onAlertPreview={() => notify("MISSION INVITE · Late Night Manoushe Run")}
+            onPushChange={(on) => {
+              setPush(on);
+              // Phone alerts while the app is in the background need the browser's OK.
+              if (on && window.Notification?.permission === "default")
+                Notification.requestPermission();
+            }}
+            onAlertPreview={() => {
+              notify("MISSION INVITE · Alerts are on");
+              systemAlert("Crew Link", "Mission alerts are on");
+            }}
           />
         )}
       </AppShell>
@@ -289,20 +489,32 @@ export default function CrewApp() {
       )}
       <CrewDialogs
         modal={modal}
-        selected={selected}
+        selected={{ ...selected, xp: playerXp(selected) }}
+        rankName={rank.name}
+        missionAlerts={
+          signedIn
+            ? shownMissions
+                .filter(({ status }) => status === "pending")
+                .map(({ title, date }) => `${title} · ${date}`)
+            : null
+        }
         notify={notify}
         onClose={() => setModal(null)}
         onCreate={addMission}
+        meetSpot={modal === "create" ? meetSpot : null}
         members={members}
         onSignIn={(name) => {
+          setRecovering(false);
           setAccountName(name);
           setModal(null);
           setTab("crew");
-          notify(`DEMO PROFILE · ${name}`);
+          notify(`SIGNED IN · ${name}`);
         }}
         accountName={accountName}
+        signedIn={signedIn}
+        recovering={recovering}
         onOpenAccount={() => setModal("auth")}
-        favorScore={members[1].relationship}
+        favorScore={favorScore}
         favorCompleted={favorCompleted}
         onCompleteFavor={() => {
           setFavorCompleted(true);

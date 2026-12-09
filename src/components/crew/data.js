@@ -37,8 +37,6 @@ export const crew = [
   },
 ];
 
-export const demoInviteCode = "DAYONES-04";
-
 // Four levels like the game's bond meter: broken heart, half-broken heart,
 // pink heart, heart on fire.
 const relationshipTiers = [
@@ -60,6 +58,14 @@ export const ranks = [
   "Ride or Die",
   "Vice City Legends",
 ];
+// Crew XP needed for each rank (docs/game-rules.md).
+const rankThresholds = [0, 1000, 3000, 6000, 10000, 15000];
+
+export function crewRank(xp) {
+  const level = rankThresholds.findLastIndex((minimum) => xp >= minimum) + 1;
+  return { level, name: ranks[level - 1], xp, next: rankThresholds[level] ?? null };
+}
+
 export function proximity(distance) {
   return distance < 150 ? "linked" : distance <= 2000 ? "nearby" : "weak";
 }

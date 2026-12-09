@@ -8,7 +8,8 @@ const tabs = [
   { id: "crew", label: "Crew", title: "The Crew" },
   { id: "missions", label: "Missions", title: "Missions" },
   { id: "map", label: "Map", title: "Crew Map" },
-  { id: "radio", label: "Radio", title: "Crew Radio" },
+  // Radio is hidden until crew chat is real; RadioScreen stays in CrewScreens.
+  // { id: "radio", label: "Radio", title: "Crew Radio" },
   { id: "progress", label: "Progress", title: "Crew Progress" },
 ];
 const titles = {
@@ -22,6 +23,7 @@ export default function AppShell({
   onNotifications,
   onProfile,
   profileName,
+  rank,
   minimap,
   children,
 }) {
@@ -43,15 +45,6 @@ export default function AppShell({
   return (
     <div className={styles.shell} data-screen={tab} data-hud={Boolean(minimap)}>
       <header className={styles.header}>
-        <div className={styles.wordmark}>
-          <Shield size={22} aria-hidden="true" />
-          <div>
-            <strong>Day Ones</strong>
-            <span>
-              Beirut <span aria-hidden="true">·</span> Private crew
-            </span>
-          </div>
-        </div>
         <div className={styles.headerActions}>
           <Button variant="ghost" size="icon" aria-label="Notifications" onClick={onNotifications}>
             <Bell size={20} aria-hidden="true" />
@@ -99,12 +92,17 @@ export default function AppShell({
                   <span className={styles.meterIcon}>
                     <Shield size={13} fill="currentColor" strokeWidth={0} />
                   </span>
-                  <span className={styles.meter} style={{ "--fill": 3450 / 5000 }}>
+                  <span
+                    className={styles.meter}
+                    style={{ "--fill": rank.next ? rank.xp / rank.next : 1 }}
+                  >
                     <i />
                   </span>
                 </span>
                 <span className={styles.rankLabel}>
-                  <strong>Rank 04</strong> 3,450 / 5,000 XP
+                  <strong>Rank {String(rank.level).padStart(2, "0")}</strong>{" "}
+                  {rank.xp.toLocaleString()}
+                  {rank.next && ` / ${rank.next.toLocaleString()}`} XP
                 </span>
               </div>
             )}

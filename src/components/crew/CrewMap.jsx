@@ -16,7 +16,7 @@ function PlayerMarker({ x, y, label, className }) {
   );
 }
 
-function BeirutMap({ ghost }) {
+function BeirutMap({ ghost, demo = true }) {
   const routeGradient = useId();
   return (
     <svg
@@ -84,12 +84,16 @@ function BeirutMap({ ghost }) {
       <text x="25" y="145" transform="rotate(-25 25 145)" className={styles.sea}>
         Mediterranean
       </text>
-      <PlayerMarker x={272} y={167} label="K" className={styles.karim} />
-      <PlayerMarker x={376} y={209} label="S" className={styles.sarah} />
-      <g transform="translate(409 170)" className={styles.waypoint}>
-        <circle r="9" />
-        <circle r="3" />
-      </g>
+      {demo && (
+        <>
+          <PlayerMarker x={272} y={167} label="K" className={styles.karim} />
+          <PlayerMarker x={376} y={209} label="S" className={styles.sarah} />
+          <g transform="translate(409 170)" className={styles.waypoint}>
+            <circle r="9" />
+            <circle r="3" />
+          </g>
+        </>
+      )}
       {!ghost && (
         <g transform="translate(227 247)" className={styles.location}>
           <circle r="13" />
@@ -101,8 +105,15 @@ function BeirutMap({ ghost }) {
 }
 
 // The HUD minimap shows the drawn map until the live tiles arrive.
-export function HudMinimap({ ghost }) {
-  return <LiveMinimap ghost={ghost} fallback={<BeirutMap ghost={ghost} />} />;
+export function HudMinimap({ ghost, demo, target }) {
+  return (
+    <LiveMinimap
+      ghost={ghost}
+      demo={demo}
+      target={target}
+      fallback={<BeirutMap ghost={ghost} demo={demo} />}
+    />
+  );
 }
 
 export default function CrewMap({
@@ -112,8 +123,11 @@ export default function CrewMap({
   waypoint,
   onWaypointChange,
   picker = false,
+  demo = true,
+  target = null,
+  places,
 }) {
-  const illustration = <BeirutMap ghost={ghost} />;
+  const illustration = <BeirutMap ghost={ghost} demo={demo} />;
   if (!compact) {
     return (
       <LiveCrewMap
@@ -122,13 +136,16 @@ export default function CrewMap({
         waypoint={waypoint}
         onWaypointChange={onWaypointChange}
         picker={picker}
+        demo={demo}
+        target={target}
+        places={places}
       />
     );
   }
 
   return (
     <div className={styles.map + " " + styles.compact}>
-      <LiveMinimap ghost={ghost} fallback={illustration} card />
+      <LiveMinimap ghost={ghost} demo={demo} target={target} fallback={illustration} card />
       <div className={styles.fade} aria-hidden="true" />
       <div className={styles.hud}>
         <span className={styles.radar}>{ghost ? "Ghost Mode" : "Crew Radar"}</span>

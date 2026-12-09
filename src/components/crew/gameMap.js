@@ -1,9 +1,12 @@
-import { crewBlips, crewHotspots } from "./data";
+import { useEffect, useMemo, useState } from "react";
+import { crewBlips } from "./data";
 import styles from "./CrewMap.module.css";
 
-// Shared by the full map and the HUD minimap.
-const maplibreUrl = "https://unpkg.com/maplibre-gl@6.21.0/dist";
-const styleUrl = "https://tiles.openfreemap.org/styles/positron";
+// Shared by the full map and the HUD minimap. Mapbox draws the map; the token
+// (VITE_MAPBOX_TOKEN) is a public one, limited to the app's addresses in Mapbox.
+const token = import.meta.env.VITE_MAPBOX_TOKEN;
+const styleUrl = `https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${token}`;
+const directionsUrl = "https://api.mapbox.com/directions/v5/mapbox/driving/";
 const metres = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
 const kilometres = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 let renderer;
@@ -13,21 +16,78 @@ export function distanceLabel(meters) {
   return meters < 1000 ? `${metres.format(meters)} m` : `${kilometres.format(meters / 1000)} km`;
 }
 
+// Every map draws its labels in the app font instead of Mapbox's fonts.
+export const mapOptions = { localFontFamily: "'Passion One', sans-serif" };
+
+// Loaded on first use, so the map library stays out of the app's first download.
 export function loadRenderer() {
-  if (!renderer) {
-    if (!document.querySelector("link[data-crew-map-css]")) {
-      const sheet = document.createElement("link");
-      sheet.rel = "stylesheet";
-      sheet.href = maplibreUrl + "/maplibre-gl.css";
-      sheet.dataset.crewMapCss = "";
-      document.head.append(sheet);
-    }
-    renderer = import(/* @vite-ignore */ maplibreUrl + "/maplibre-gl.mjs").catch((error) => {
+  renderer ??= Promise.all([import("mapbox-gl"), import("mapbox-gl/dist/mapbox-gl.css")])
+    .then(([{ default: mapboxgl }]) => {
+      if (!token) throw new Error("Add VITE_MAPBOX_TOKEN to .env.local");
+      mapboxgl.accessToken = token;
+      return mapboxgl;
+    })
+    .catch((error) => {
       renderer = undefined;
       throw error;
     });
-  }
   return renderer;
+}
+
+const routeCache = new Map();
+
+// Driving route along real roads from Mapbox Directions, for `ends` = [from, to]
+// as [lng, lat]. Until it arrives, or if it can't be fetched, the line is straight
+// and `seconds` is null.
+export function useRoadRoute(ends) {
+  // ponytail: ends rounded to ~100 m so a moving GPS fix doesn't refetch every
+  // second; switch to "refetch after moving 100 m" if routes feel stale.
+  const key =
+    ends
+      ?.flat()
+      .map((value) => value.toFixed(3))
+      .join(",") ?? "";
+  const [road, setRoad] = useState(null);
+
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    if (!routeCache.has(key)) {
+      const [a, b, c, d] = key.split(",");
+      routeCache.set(
+        key,
+        fetch(
+          `${directionsUrl}${a},${b};${c},${d}?geometries=geojson&overview=full&access_token=${token}`,
+        )
+          .then((response) => (response.ok ? response.json() : null))
+          .then((body) => body?.routes?.[0] ?? null)
+          .catch(() => {
+            routeCache.delete(key);
+            return null;
+          }),
+      );
+    }
+    routeCache.get(key).then((route) => active && route && setRoad({ key, route }));
+    return () => {
+      active = false;
+    };
+  }, [key]);
+
+  // Memoised on the rounded ends, so the map only redraws when the route changes.
+  const route = road?.key === key ? road.route : null;
+  return useMemo(() => {
+    if (!key) return { line: [], meters: null, seconds: null };
+    const numbers = key.split(",").map(Number);
+    const straight = [numbers.slice(0, 2), numbers.slice(2)];
+    if (!route) return { line: straight, meters: null, seconds: null };
+    const { geometry, distance, duration } = route;
+    return { line: geometry.coordinates, meters: distance, seconds: duration };
+  }, [key, route]);
+}
+
+export function minutesLabel(seconds) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
 export function routeData(coordinates) {
@@ -55,12 +115,14 @@ export function routeLength(coordinates, LngLat) {
     );
 }
 
-export const hottest = Math.max(...crewHotspots.map(({ hours }) => hours));
+export const hottestOf = (places) => Math.max(1, ...places.map(({ hours }) => hours));
 
-function hotspotData() {
+// Heat zones for `places` ({ id, zone, hours }): hotter where the crew spent longer.
+export function hotspotData(places) {
+  const hottest = hottestOf(places);
   return {
     type: "FeatureCollection",
-    features: crewHotspots.map(({ id, zone, hours }) => ({
+    features: places.map(({ id, zone, hours }) => ({
       type: "Feature",
       properties: { id, heat: hours / hottest },
       geometry: { type: "Polygon", coordinates: [[...zone, zone[0]]] },
@@ -92,18 +154,22 @@ const minimapColors = {
   casing: "#a39b9c",
 };
 
+// Layers the game's map doesn't have: points of interest, transit, shields,
+// paths, rail, boundaries, hillshade and the like.
+const hiddenLayers =
+  /poi|transit|aeroway|airport|housenum|number|admin|shield|golf|ferry|aerialway|hillshade|structure|turning|crosswalk|level-crossing|oneway|depth|shadow|entrance|intersection|pattern|path|steps|pedestrian|rail|natural|state|country|continent|building/;
+const parkClasses = ["park", "grass", "wood", "scrub", "pitch", "cemetery", "agriculture"];
+
 function restyleMap(original, { labels, minimap }) {
   const colors = minimap ? minimapColors : mapColors;
   const layers = [];
   for (const layer of original.layers) {
-    if (/poi|transit|aeroway|housenumber|boundary|building/.test(layer.id)) continue;
+    if (hiddenLayers.test(layer.id)) continue;
     if (layer.type === "symbol") {
       // The game's map is nearly bare: white district names only, none on the minimap.
-      // They use the app font, which MapLibre draws itself (the style has no glyphs URL).
-      if (labels && layer["source-layer"] === "place")
+      if (labels && /settlement/.test(layer.id))
         layers.push({
           ...layer,
-          layout: { ...layer.layout, "text-font": ["Passion One"] },
           paint: {
             ...layer.paint,
             "text-color": "#f4f6f8",
@@ -113,37 +179,42 @@ function restyleMap(original, { labels, minimap }) {
         });
       continue;
     }
-    let color;
-    if (layer.type === "background") color = ["background-color", colors.land];
+    let paint;
+    if (layer.type === "background") paint = { "background-color": colors.land };
+    else if (layer.id === "landuse")
+      // The game's land is one flat colour; parks are green and beaches sand.
+      paint = {
+        "fill-color": [
+          "match",
+          ["get", "class"],
+          parkClasses,
+          colors.park,
+          "sand",
+          colors.sand,
+          colors.land,
+        ],
+        "fill-opacity": 1,
+      };
     else if (layer.type === "fill") {
-      if (/water/.test(layer.id)) color = ["fill-color", colors.water];
-      else if (/park|landcover/.test(layer.id)) color = ["fill-color", colors.park];
-      // The game's land is one flat colour, so residential blocks blend in.
-      else if (/residential|landuse/.test(layer.id)) color = ["fill-color", colors.land];
+      if (/water/.test(layer.id)) paint = { "fill-color": colors.water };
+      else if (/landcover|park/.test(layer.id))
+        paint = { "fill-color": colors.park, "fill-opacity": 1 };
+      else if (/road/.test(layer.id)) paint = { "fill-color": colors.road };
     } else if (layer.type === "line") {
-      if (/waterway/.test(layer.id)) color = ["line-color", colors.water];
-      else if (/road|highway|bridge|tunnel/.test(layer.id))
-        color = ["line-color", /casing/.test(layer.id) ? colors.casing : colors.road];
+      if (/waterway/.test(layer.id)) paint = { "line-color": colors.water };
+      else if (/road|bridge|tunnel/.test(layer.id))
+        paint = { "line-color": /case/.test(layer.id) ? colors.casing : colors.road };
     }
-    layers.push(color ? { ...layer, paint: { ...layer.paint, [color[0]]: color[1] } } : layer);
+    layers.push(paint ? { ...layer, paint: { ...layer.paint, ...paint } } : layer);
   }
-  // Sand beaches over the land, under the roads.
-  const firstLine = layers.findIndex(({ type }) => type === "line");
-  layers.splice(firstLine === -1 ? layers.length : firstLine, 0, {
-    id: "crew-sand",
-    type: "fill",
-    source: "openmaptiles",
-    "source-layer": "landcover",
-    filter: ["==", ["get", "class"], "sand"],
-    paint: { "fill-color": colors.sand },
-  });
   // Buildings under the labels: flat steel blue with a darker edge on the
   // top-down pause map, lavender 3D blocks on the tilted minimap.
   const building = {
     id: "crew-buildings",
-    source: "openmaptiles",
+    source: "composite",
     "source-layer": "building",
-    minzoom: 13,
+    filter: ["!=", ["get", "underground"], "true"],
+    minzoom: 14,
   };
   const firstLabel = layers.findIndex(({ type }) => type === "symbol");
   layers.splice(
@@ -155,8 +226,8 @@ function restyleMap(original, { labels, minimap }) {
           type: "fill-extrusion",
           paint: {
             "fill-extrusion-color": colors.building,
-            "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
-            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+            "fill-extrusion-height": ["coalesce", ["get", "height"], 6],
+            "fill-extrusion-base": ["coalesce", ["get", "min_height"], 0],
             "fill-extrusion-opacity": 0.95,
           },
         }
@@ -166,8 +237,9 @@ function restyleMap(original, { labels, minimap }) {
           paint: { "fill-color": colors.building, "fill-outline-color": colors.buildingEdge },
         },
   );
-  const style = { ...original, layers };
-  delete style.glyphs;
+  // Flat map, no globe or haze.
+  const style = { ...original, projection: { name: "mercator" }, layers };
+  delete style.fog;
   return style;
 }
 
@@ -189,7 +261,7 @@ export function addCrewLayers(map, { route, heat = true, minimap = false }) {
   const scale = minimap ? 0.75 : 1;
   const heatLevel = (cool, hot) => ["interpolate", ["linear"], ["get", "heat"], 0, cool, 1, hot];
   if (heat) {
-    map.addSource("crew-heat", { type: "geojson", data: hotspotData() });
+    map.addSource("crew-heat", { type: "geojson", data: hotspotData([]) });
     map.addLayer({
       id: "crew-heat-fill",
       source: "crew-heat",
@@ -254,6 +326,8 @@ const line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-li
 const pinSymbols = {
   // Fork and knife, the sign the game's map filter uses for food.
   food: `<path ${line} stroke-width="1.7" d="M7.2 5v4a2 2 0 0 0 4 0V5M9.2 5v4M9.2 11v8.4M16 5.2v14.2"/><path fill="currentColor" d="M16 5.2c1.9.6 2.9 2.7 2.9 5.9v2.4H16Z"/>`,
+  // A star for a crew spot from a passed mission, whatever kind of place it is.
+  spot: `<path fill="currentColor" d="M13 4.6l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z"/>`,
   cafe: `<path fill="currentColor" d="M6.8 9.4H17v3.8a4.3 4.3 0 0 1-4.3 4.3h-1.6a4.3 4.3 0 0 1-4.3-4.3Z"/><path ${line} stroke-width="1.6" d="M17 10.4h.9a2.1 2.1 0 0 1 0 4.2H17M6 19.6h12M10 4.6c-.9.8-.9 1.8 0 2.6M13.6 4.6c-.9.8-.9 1.8 0 2.6"/>`,
 };
 // Outdoor spots get no pin: the game draws its fishing spots as a lavender
@@ -268,8 +342,8 @@ export function placeIcon(kind) {
 }
 
 // Interactive pins come back empty, for the map to render their buttons into.
-export function addPlacePins(map, Marker, interactive) {
-  return crewHotspots.map((place) => {
+export function addPlacePins(map, Marker, interactive, places) {
+  return places.map((place) => {
     const element = document.createElement("div");
     element.className = styles.placePin;
     if (!interactive) {
@@ -281,10 +355,10 @@ export function addPlacePins(map, Marker, interactive) {
       ([x, y], [lng, lat]) => [x + lng / place.zone.length, y + lat / place.zone.length],
       [0, 0],
     );
-    new Marker({ element, anchor: place.kind in pinSymbols ? "bottom" : "center" })
+    const marker = new Marker({ element, anchor: place.kind in pinSymbols ? "bottom" : "center" })
       .setLngLat(middle)
       .addTo(map);
-    return { place, element };
+    return { place, element, marker };
   });
 }
 
@@ -329,4 +403,14 @@ export async function watchPosition(onPosition, onError) {
 
   const id = navigator.geolocation.watchPosition(onPosition, onError, options);
   return () => navigator.geolocation.clearWatch(id);
+}
+
+// An eight-sided zone about `radius` metres around a point, for heat areas.
+export function zoneAround([lng, lat], radius = 110) {
+  const dLat = radius / 111320;
+  const dLng = dLat / Math.cos((lat * Math.PI) / 180);
+  return Array.from({ length: 8 }, (_, i) => {
+    const angle = (i * Math.PI) / 4 + Math.PI / 8;
+    return [lng + dLng * Math.cos(angle), lat + dLat * Math.sin(angle)];
+  });
 }

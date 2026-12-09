@@ -9,18 +9,33 @@ import {
   addCrewLayers,
   addPlacePins,
   distanceLabel,
-  hottest,
+  hotspotData,
+  hottestOf,
   loadGameStyle,
   loadRenderer,
+  mapOptions,
   markerElement,
+  minutesLabel,
   placeIcon,
   routeData,
+  useRoadRoute,
   watchPosition,
 } from "./gameMap";
 
 const beirut = [35.4836, 33.8965];
 
-export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChange, picker }) {
+// `demo` shows the sample crew; otherwise `places` are the crew's real hotspots
+// and `target` is the next mission's pin.
+export default function LiveCrewMap({
+  ghost,
+  fallback,
+  waypoint,
+  onWaypointChange,
+  picker,
+  demo = true,
+  target = null,
+  places = crewHotspots,
+}) {
   const canvas = useRef(null);
   const frame = useRef(null);
   const card = useRef(null);
@@ -61,6 +76,7 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
       const style = await loadGameStyle();
       if (request.signal.aborted) return;
       map = new library.Map({
+        ...mapOptions,
         container: canvas.current,
         style,
         center: initialWaypoint.current ?? beirut,
@@ -84,11 +100,9 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
       });
       map.once("load", () => {
         clearTimeout(timeout);
-        addCrewLayers(map, { route: picker ? [] : demoRoute, heat: !picker });
-        const placePins = addPlacePins(map, library.Marker, !picker);
-        setPins(picker ? [] : placePins);
+        addCrewLayers(map, { route: [], heat: !picker });
         setOpen(null);
-        if (!picker) addCrewBlips(map, library.Marker);
+        if (!picker && demo) addCrewBlips(map, library.Marker);
         setSurface({ map, Marker: library.Marker, LngLat: library.LngLat });
         setMapState("ready");
       });
@@ -107,7 +121,21 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
       request.abort();
       map?.remove();
     };
-  }, [attempt, onWaypointChange, picker]);
+  }, [attempt, onWaypointChange, picker, demo]);
+
+  // Heat zones and place icons follow the hotspots as missions pass.
+  const latestPlaces = useRef(places);
+  latestPlaces.current = places;
+  const placesKey = places.map(({ id, hours }) => `${id}:${hours}`).join();
+  useEffect(() => {
+    if (!surface || picker) return;
+    const current = latestPlaces.current;
+    surface.map.getSource("crew-heat")?.setData(hotspotData(current));
+    const placePins = addPlacePins(surface.map, surface.Marker, true, current);
+    setPins(placePins);
+    setOpen(null);
+    return () => placePins.forEach(({ marker }) => marker.remove());
+  }, [surface, picker, placesKey]);
 
   useEffect(() => {
     if (picker || ghost || !tracking || !foreground) return;
@@ -158,24 +186,19 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
         .addTo(map);
     if (coordinates && follow.current)
       map.jumpTo({ center: coordinates, zoom: Math.max(map.getZoom(), 15.5) });
-    map
-      .getSource("crew-route")
-      ?.setData(
-        routeData(
-          waypoint ? (coordinates ? [coordinates, waypoint] : []) : coordinates ? [] : demoRoute,
-        ),
-      );
     return () => marker?.remove();
   }, [surface, position, tracking, ghost, waypoint, picker]);
 
+  // Where the pin and route point: your own pin, else the next mission's.
+  const goal = waypoint ?? (picker || demo ? null : target);
+  const goalKey = goal?.join();
   useEffect(() => {
-    if (!surface || (picker && !waypoint)) return;
-    const { map, Marker } = surface;
-    const marker = new Marker({ element: markerElement("pin") })
-      .setLngLat(waypoint ?? demoRoute.at(-1))
-      .addTo(map);
+    const spot = goalKey?.split(",").map(Number) ?? (demo && !picker ? demoRoute.at(-1) : null);
+    if (!surface || !spot) return;
+    const marker = new surface.Marker({ element: markerElement("pin") }).setLngLat(spot);
+    marker.addTo(surface.map);
     return () => marker.remove();
-  }, [surface, waypoint, picker]);
+  }, [surface, goalKey, picker, demo]);
 
   // As in the game, the card sits beside its icon: its left edge 90 units right
   // of the icon's middle (mirrored near the map's right edge), its top 87 above.
@@ -220,13 +243,35 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
   }
 
   const isTracking = tracking && !ghost;
+  const here = isTracking ? position?.coordinates : null;
+  // Pink route along real roads: you to the pin, or the demo route when
+  // neither GPS nor a pin is set.
+  const road = useRoadRoute(
+    picker
+      ? null
+      : goal
+        ? here
+          ? [here, goal]
+          : null
+        : here || !demo
+          ? null
+          : [demoRoute[0], demoRoute.at(-1)],
+  );
+
+  useEffect(() => {
+    surface?.map.getSource("crew-route")?.setData(routeData(road.line));
+  }, [surface, road.line]);
+
   const distance =
-    surface && isTracking && position && waypoint
-      ? Math.round(
-          surface.LngLat.convert(position.coordinates).distanceTo(surface.LngLat.convert(waypoint)),
-        )
+    surface && here && goal
+      ? (road.meters ?? surface.LngLat.convert(here).distanceTo(surface.LngLat.convert(goal)))
       : null;
-  const distanceText = distance === null ? null : distanceLabel(distance);
+  const distanceText =
+    distance === null
+      ? null
+      : road.seconds === null
+        ? `${distanceLabel(distance)} straight-line`
+        : `${distanceLabel(distance)} · ${minutesLabel(road.seconds)} drive`;
   const status =
     mapState === "unavailable"
       ? "Street tiles need an internet connection."
@@ -241,7 +286,9 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
                 : "Finding your location…"
               : waypoint
                 ? "Waypoint set on this device"
-                : "Tap the map to drop a waypoint.");
+                : goal
+                  ? "Next mission pinned · Use my location for the route"
+                  : "Tap the map to drop a waypoint.");
 
   return (
     <section aria-label={picker ? "Waypoint picker" : "Live map"}>
@@ -379,9 +426,10 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
           <h3 id="crew-hotspots-title">
             Crew hotspots <span>Time together this month</span>
           </h3>
+          {places.length === 0 && <p>Pass a mission with a map pin and its spot shows here.</p>}
           <ul>
-            {crewHotspots.map(({ id, name, hours }) => (
-              <li key={id} style={{ "--heat": hours / hottest }}>
+            {places.map(({ id, name, hours }) => (
+              <li key={id} style={{ "--heat": hours / hottestOf(places) }}>
                 <i aria-hidden="true" />
                 {name}
                 <strong>{hours} h</strong>
@@ -392,7 +440,7 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
       )}
       {distanceText && (
         <p className={styles.liveStatus}>
-          <strong>{distanceText}</strong> straight-line distance to your pin.
+          <strong>{distanceText}</strong> to {waypoint ? "your pin" : "the next mission"}.
         </p>
       )}
     </section>

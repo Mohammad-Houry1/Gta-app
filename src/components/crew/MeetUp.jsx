@@ -40,9 +40,11 @@ export default function MeetUp({ you, friend, onMeetUp, onCheckIn }) {
       <div className={styles.pairRow}>
         <div className={styles.pair}>
           <Tile person={you} />
-          <span className={styles.heart}>
-            <RelationshipHeart size={46} score={friend.relationship} />
-          </span>
+          {friend.relationship !== null && (
+            <span className={styles.heart}>
+              <RelationshipHeart size={46} score={friend.relationship} />
+            </span>
+          )}
           <Tile person={friend} selected />
         </div>
       </div>

@@ -1,0 +1,178 @@
+import { useCallback, useEffect, useState } from "react";
+import { zoneAround } from "./gameMap";
+import { supabase } from "./supabase";
+
+const missionDate = new Intl.DateTimeFormat("en-LB", {
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+const dayDate = new Intl.DateTimeFormat("en-LB", { month: "short", day: "numeric" });
+const many = (value) => (Array.isArray(value) ? value : value ? [value] : []);
+const realtimeTables = [
+  "missions",
+  "mission_responses",
+  "mission_checkins",
+  "mission_reports",
+  "mission_votes",
+  "xp_events",
+];
+
+// Turns a database row into the shape MissionCard shows.
+function toCard(row, userId, roster) {
+  const responses = row.mission_responses ?? [];
+  const checkins = many(row.mission_checkins);
+  const votes = many(row.mission_votes);
+  const report = many(row.mission_reports)[0] ?? null;
+  const statusOf = (id) => responses.find(({ user_id }) => user_id === id)?.status;
+  const nameOf = (id) => roster.find((person) => person.id === id)?.name ?? "Someone";
+  const faces = roster
+    .map(({ id, name }) => ({ id, name, ready: statusOf(id) === "accepted" }))
+    .sort((a, b) => b.ready - a.ready);
+  const startsAt = new Date(row.starts_at);
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    date: missionDate.format(startsAt),
+    location: row.location,
+    waypoint: row.waypoint_lng === null ? null : [row.waypoint_lng, row.waypoint_lat],
+    ready: faces.filter(({ ready }) => ready).length,
+    players: roster.length,
+    faces,
+    stars: row.stars,
+    type: row.type,
+    status: statusOf(userId) ?? "pending",
+    // The live flow from docs/game-rules.md, read by MissionFlow.
+    flow: {
+      state: row.state,
+      // Check-in opens 30 minutes before the start.
+      checkInOpen: Date.now() >= startsAt.getTime() - 30 * 60000,
+      checkedIn: checkins.some(({ user_id }) => user_id === userId),
+      participants: checkins.map(({ user_id }) => nameOf(user_id)),
+      canCancel: row.created_by === userId || roster.find(({ id }) => id === userId)?.is_admin,
+      report: report && {
+        by: nameOf(report.reported_by),
+        minutes: Math.round((new Date(report.ended_at) - new Date(report.started_at)) / 60000),
+        closesAt: report.closes_at,
+      },
+      confirms: votes.filter(({ vote }) => vote === "confirm").length,
+      myVote: votes.find(({ user_id }) => user_id === userId)?.vote ?? null,
+    },
+    row,
+  };
+}
+
+// The crew's shared missions and XP, kept live through Supabase Realtime.
+// `roster` is the crew's profiles; nothing loads while signed out.
+export default function useCrewMissions(userId, roster) {
+  const [rows, setRows] = useState([]);
+  const [xpRows, setXpRows] = useState([]);
+
+  const load = useCallback(async () => {
+    const [missions, xp] = await Promise.all([
+      supabase
+        .from("missions")
+        .select(
+          "*, mission_responses(user_id, status), mission_checkins(user_id, checked_in_at), mission_reports(*), mission_votes(user_id, vote)",
+        )
+        .neq("state", "cancelled")
+        .order("starts_at"),
+      supabase.from("xp_events").select("user_id, amount"),
+    ]);
+    if (missions.data) setRows(missions.data);
+    if (xp.data) setXpRows(xp.data);
+  }, []);
+
+  useEffect(() => {
+    if (!userId) return;
+    // Settles missions whose 24-hour confirmation window has closed, then loads.
+    supabase.rpc("settle_due").then(load, load);
+    const channel = supabase.channel("crew-missions");
+    for (const table of realtimeTables)
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, load);
+    channel.subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+      setRows([]);
+      setXpRows([]);
+    };
+  }, [userId, load]);
+
+  // Each returns the Supabase error, or nothing when it worked.
+  async function run(request) {
+    const { error } = await request;
+    if (error) return error;
+    await load();
+  }
+
+  async function create(fields) {
+    const { data, error } = await supabase.from("missions").insert(fields).select("id").single();
+    if (error) return error;
+    // The creator is in by default.
+    return run(
+      supabase.from("mission_responses").insert({ mission_id: data.id, status: "accepted" }),
+    );
+  }
+
+  const respond = (missionId, status) =>
+    run(
+      supabase.from("mission_responses").upsert({
+        mission_id: missionId,
+        user_id: userId,
+        status,
+        updated_at: new Date().toISOString(),
+      }),
+    );
+  const checkIn = (missionId) => run(supabase.rpc("check_in", { p_mission: missionId }));
+  const end = (missionId) => run(supabase.rpc("end_mission", { p_mission: missionId }));
+  const vote = (missionId, choice) =>
+    run(supabase.rpc("vote_mission", { p_mission: missionId, p_vote: choice }));
+  const cancel = (missionId) => run(supabase.rpc("cancel_mission", { p_mission: missionId }));
+
+  const people = roster ?? [];
+  const missions = rows
+    .filter(({ state }) => state === "active" || state === "confirming")
+    .map((row) => toCard(row, userId, people));
+  const passed = rows.filter(({ state }) => state === "passed");
+  const history = passed
+    .sort((a, b) => b.finished_at.localeCompare(a.finished_at))
+    .map((row) => ({
+      title: row.title,
+      date: `${dayDate.format(new Date(row.finished_at))} · ${row.location}`,
+      xp: row.xp ?? 0,
+      mission: toCard(row, userId, people),
+    }));
+  // Crew hotspots: places of this month's passed missions, by time spent there.
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const spots = new Map();
+  for (const { mission } of history) {
+    const { row, waypoint, location, flow } = mission;
+    if (!waypoint || new Date(row.finished_at) < monthStart) continue;
+    const key = location.trim().toLowerCase();
+    const spot = spots.get(key) ?? { id: key, name: location, waypoint, minutes: 0, count: 0 };
+    spot.minutes += flow.report?.minutes ?? 0;
+    spot.count += 1;
+    spots.set(key, spot);
+  }
+  const hotspots = [...spots.values()]
+    .map(({ minutes, count, waypoint, ...spot }) => ({
+      ...spot,
+      kind: "spot",
+      type: "Crew spot",
+      about: `${count} mission${count === 1 ? "" : "s"} passed here this month.`,
+      hours: Math.round((minutes / 60) * 10) / 10,
+      zone: zoneAround(waypoint),
+    }))
+    .sort((a, b) => b.hours - a.hours);
+
+  // The crew earns each passed mission's XP once; members earn from the ledger.
+  const crewXp = passed.reduce((total, { xp }) => total + (xp ?? 0), 0);
+  const xpOf = (id) =>
+    xpRows.filter(({ user_id }) => user_id === id).reduce((total, { amount }) => total + amount, 0);
+
+  return { missions, history, hotspots, crewXp, xpOf, create, respond, checkIn, end, vote, cancel };
+}

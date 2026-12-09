@@ -7,11 +7,14 @@ import { Portrait, SectionTitle } from "./CrewUI";
 import { relationshipTier } from "./data";
 import styles from "./CrewDashboard.module.css";
 
+// Real members carry `online` from presence; sample ones count as online unless working.
+const isOnline = (person) => person.online ?? person.status !== "Working";
+
 function CrewRoster({ members, onProfile }) {
   return (
     <section className="section-block">
       <SectionTitle icon={Users} title="Crew Members">
-        <span>3 / 4 online</span>
+        <span>{members.length} / 6 in crew</span>
       </SectionTitle>
       <div className="friends-list">
         {members.map((person) => (
@@ -23,7 +26,7 @@ function CrewRoster({ members, onProfile }) {
           >
             <span className="portrait-wrap">
               <Portrait person={person.id} name={person.name} />
-              <i className={person.id === 3 ? "status-away" : "status-online"} />
+              <i className={isOnline(person) ? "status-online" : "status-away"} />
             </span>
             <span className="friend-info">
               <strong>
@@ -33,7 +36,7 @@ function CrewRoster({ members, onProfile }) {
               <span>{person.status}</span>
               <small>{person.distance}</small>
             </span>
-            {person.id === 0 ? (
+            {person.id === 0 || person.relationship === null ? (
               <ChevronRight size={16} aria-hidden="true" />
             ) : (
               <span
@@ -74,6 +77,7 @@ function CrewLink({ linked, onLink, profileName }) {
 
 export default function CrewDashboard({
   members,
+  showSamples,
   favorCompleted,
   mission,
   ghost,
@@ -82,6 +86,7 @@ export default function CrewDashboard({
   onCreate,
   onMissionAction,
   onComplete,
+  onFlow,
   onOpenWaypoint,
   onMap,
   onFavor,
@@ -92,7 +97,7 @@ export default function CrewDashboard({
     <>
       <div className="session-strip">
         <span>
-          <i className="live-dot" /> Crew online
+          <i className="live-dot" /> {members.filter(isOnline).length} online now
         </span>
         <Button variant="ghost" onClick={onInvite}>
           <Plus size={16} aria-hidden="true" /> Invite a friend
@@ -101,13 +106,20 @@ export default function CrewDashboard({
       <div className={styles.dashboard}>
         <div className={styles.column}>
           <section className={styles.briefing} aria-label="Crew briefing">
-            <CrewMap compact ghost={ghost} onOpenMap={onMap} />
+            <CrewMap
+              compact
+              ghost={ghost}
+              onOpenMap={onMap}
+              demo={showSamples}
+              target={mission?.waypoint}
+            />
             {mission ? (
               <div className={styles.mission}>
                 <MissionCard
                   mission={mission}
                   onAction={onMissionAction}
                   onComplete={onComplete}
+                  onFlow={onFlow}
                   onOpenWaypoint={onOpenWaypoint}
                 />
               </div>
@@ -121,30 +133,38 @@ export default function CrewDashboard({
           </section>
           {/* Laid out like the game's objective card: portrait + title, then
               "+♥ … will appreciate this", then the task line. */}
-          <Button variant="ghost" className="appreciation" onClick={onFavor}>
-            <span className="appreciation-head">
-              <Portrait person={1} className="appreciation-portrait" />
-              <strong>Pick up his usual order</strong>
-            </span>
-            <span className="appreciation-reward">
-              <RelationshipChange size={19} />
-              {favorCompleted ? "Favor completed" : "Karim will appreciate this"}
-            </span>
-            <span className="appreciation-detail">
-              Bring him his favorite iced coffee before meeting the crew.
-            </span>
-          </Button>
+          {/* Sample favor, Crew Link and streak show only in the signed-out demo
+              until favors, locations and stats come from the server. */}
+          {showSamples && (
+            <Button variant="ghost" className="appreciation" onClick={onFavor}>
+              <span className="appreciation-head">
+                <Portrait person={1} className="appreciation-portrait" />
+                <strong>Pick up his usual order</strong>
+              </span>
+              <span className="appreciation-reward">
+                <RelationshipChange size={19} />
+                {favorCompleted ? "Favor completed" : "Karim will appreciate this"}
+              </span>
+              <span className="appreciation-detail">
+                Bring him his favorite iced coffee before meeting the crew.
+              </span>
+            </Button>
+          )}
         </div>
         <div className={styles.column}>
           <CrewRoster members={members} onProfile={onProfile} />
-          <CrewLink linked={linked} onLink={onLink} profileName={members[0].name} />
-          <div className="daily-stat">
-            <Flame size={22} aria-hidden="true" />
-            <div>
-              <strong>7-day streak</strong>
-              <span>Your longest crew streak yet.</span>
-            </div>
-          </div>
+          {showSamples && (
+            <>
+              <CrewLink linked={linked} onLink={onLink} profileName={members[0].name} />
+              <div className="daily-stat">
+                <Flame size={22} aria-hidden="true" />
+                <div>
+                  <strong>7-day streak</strong>
+                  <span>Your longest crew streak yet.</span>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </>

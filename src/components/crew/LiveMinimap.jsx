@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { demoMeetupWaypoint, demoRoute } from "./data";
 import {
   addCrewBlips,
@@ -7,22 +7,28 @@ import {
   gpsGranted,
   loadGameStyle,
   loadRenderer,
+  mapOptions,
   markerElement,
+  minutesLabel,
   routeData,
   routeLength,
+  useRoadRoute,
   watchPosition,
 } from "./gameMap";
 import styles from "./LiveMinimap.module.css";
 
-function routeFor(fix, ghost) {
-  if (ghost) return [];
-  return fix ? [fix.coordinates, demoMeetupWaypoint] : demoRoute;
-}
-
 // The game's HUD minimap: tilted 3D streets, heat zones, the pink GPS route,
 // your arrow in the middle and an N badge riding the rim. Uses GPS only when
 // location access was already granted; otherwise it shows the demo position.
-export default function LiveMinimap({ ghost = false, fallback = null, card = false }) {
+// `demo` adds the sample crew blips, heat zones and meetup; a signed-in crew
+// instead gets a pin and route to `target`, its next mission's waypoint.
+export default function LiveMinimap({
+  ghost = false,
+  fallback = null,
+  card = false,
+  demo = true,
+  target = null,
+}) {
   const canvas = useRef(null);
   const [surface, setSurface] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -36,6 +42,7 @@ export default function LiveMinimap({ ghost = false, fallback = null, card = fal
       const style = await loadGameStyle({ labels: false, minimap: true });
       if (cancelled) return;
       map = new library.Map({
+        ...mapOptions,
         container: canvas.current,
         style,
         center: demoRoute[0],
@@ -45,12 +52,8 @@ export default function LiveMinimap({ ghost = false, fallback = null, card = fal
         attributionControl: false,
       });
       map.once("load", () => {
-        addCrewLayers(map, { route: demoRoute, minimap: true });
-        addCrewBlips(map, library.Marker);
-        new library.Marker({ element: markerElement("pin") })
-          .setLngLat(demoMeetupWaypoint)
-          .addTo(map);
-        setSurface({ map, LngLat: library.LngLat });
+        addCrewLayers(map, { route: [], minimap: true });
+        setSurface({ map, Marker: library.Marker, LngLat: library.LngLat });
       });
     })().catch(() => {
       if (!cancelled) setFailed(true);
@@ -91,18 +94,46 @@ export default function LiveMinimap({ ghost = false, fallback = null, card = fal
     };
   }, [ghost]);
 
-  const route = routeFor(fix, ghost);
+  // Kept stable across renders by its text form, so the pin isn't redrawn each time.
+  const destinationKey = (demo ? demoMeetupWaypoint : target)?.join(",") ?? "";
+  const destination = useMemo(
+    () => (destinationKey ? destinationKey.split(",").map(Number) : null),
+    [destinationKey],
+  );
+  // Without GPS the demo stands at its sample spot; a real crew member has no spot.
+  const here = ghost ? null : (fix?.coordinates ?? (demo ? demoRoute[0] : null));
+  // Pink route along real roads from you to the meetup pin.
+  const road = useRoadRoute(here && destination ? [here, destination] : null);
+
+  useEffect(() => {
+    if (!surface) return;
+    const { map, Marker } = surface;
+    for (const id of ["crew-heat-fill", "crew-heat-line"])
+      map.setLayoutProperty(id, "visibility", demo ? "visible" : "none");
+    const blips = demo ? addCrewBlips(map, Marker) : [];
+    const pin =
+      destination &&
+      new Marker({ element: markerElement("pin") }).setLngLat(destination).addTo(map);
+    return () => {
+      blips.forEach((blip) => blip.remove());
+      pin?.remove();
+    };
+  }, [surface, demo, destination]);
+  const route = road.line;
   const bearing = fix && !ghost ? fix.heading : 0;
 
   useEffect(() => {
     if (!surface) return;
     const live = fix && !ghost;
     surface.map.jumpTo({
-      center: live ? fix.coordinates : demoRoute[0],
+      center: live ? fix.coordinates : (here ?? destination ?? demoRoute[0]),
       bearing: live ? fix.heading : 0,
     });
-    surface.map.getSource("crew-route")?.setData(routeData(routeFor(fix, ghost)));
-  }, [surface, fix, ghost]);
+  }, [surface, fix, ghost, here, destination]);
+
+  useEffect(() => {
+    surface?.map.getSource("crew-route")?.setData(routeData(route));
+  }, [surface, route]);
 
   // North sits where the rim meets the map's north, like the game's N badge.
   const angle = (-bearing * Math.PI) / 180;
@@ -118,13 +149,14 @@ export default function LiveMinimap({ ghost = false, fallback = null, card = fal
         <span ref={canvas} className={styles.canvas} />
         {surface && (
           <>
-            {!ghost && <span className={styles.player} />}
+            {here && <span className={styles.player} />}
             {route.length > 1 && (
               <span className={styles.distance}>
-                {distanceLabel(routeLength(route, surface.LngLat))}
+                {distanceLabel(road.meters ?? routeLength(route, surface.LngLat))}
+                {road.seconds !== null && ` · ${minutesLabel(road.seconds)}`}
               </span>
             )}
-            <span className={styles.credit}>© OpenStreetMap</span>
+            <span className={styles.credit}>© Mapbox © OpenStreetMap</span>
           </>
         )}
       </span>

@@ -508,6 +508,17 @@ h3 {
   color: var(--highlight);
   margin-top: 22px;
 }
+.achievement[data-locked] {
+  opacity: 0.55;
+}
+.achievement[data-locked] > svg,
+.achievement[data-locked] > span {
+  color: var(--muted-foreground);
+}
+.history-empty {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
 .history-heading {
   margin-top: 35px;
 }

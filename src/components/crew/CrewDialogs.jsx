@@ -1,23 +1,12 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import {
-  Check,
-  ChevronRight,
-  Coffee,
-  Copy,
-  Link2,
-  LockKeyhole,
-  Send,
-  Target,
-  Trophy,
-  Users,
-  X,
-} from "lucide-react";
+import { Check, ChevronRight, Coffee, Link2, Send, Target, Trophy, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import CrewAccount from "./CrewAccount";
+import CrewInvite from "./CrewInvite";
 import MissionForm from "./MissionForm";
 import MeetUp from "./MeetUp";
 import { RelationshipChange, RelationshipHeart } from "./CrewSymbols";
-import { demoInviteCode, relationshipTier } from "./data";
+import { relationshipTier } from "./data";
 import { Portrait } from "./CrewUI";
 
 const titles = {
@@ -26,18 +15,23 @@ const titles = {
   invite: "Invite a friend",
   notifications: "Notifications",
   favor: "Optional objective",
-  auth: "Private crew account preview",
+  auth: "Crew account",
 };
 
 export default function CrewDialogs({
   modal,
   selected,
+  rankName,
+  missionAlerts,
+  meetSpot,
   notify,
   onClose,
   onCreate,
   members,
   onSignIn,
   accountName,
+  signedIn,
+  recovering,
   onOpenAccount,
   favorScore,
   favorCompleted,
@@ -72,26 +66,28 @@ export default function CrewDialogs({
                   </p>
                 </div>
               </div>
-              <div className="profile-meter">
-                <span>
-                  <RelationshipHeart size={20} score={selected.relationship} />
-                  {relationshipTier(selected.relationship).label} (
-                  {relationshipTier(selected.relationship).level}/4){" "}
-                  <strong>{selected.relationship}%</strong>
-                </span>
-                <progress aria-label="Relationship" max="100" value={selected.relationship} />
-              </div>
+              {selected.relationship !== null && (
+                <div className="profile-meter">
+                  <span>
+                    <RelationshipHeart size={20} score={selected.relationship} />
+                    {relationshipTier(selected.relationship).label} (
+                    {relationshipTier(selected.relationship).level}/4){" "}
+                    <strong>{selected.relationship}%</strong>
+                  </span>
+                  <progress aria-label="Relationship" max="100" value={selected.relationship} />
+                </div>
+              )}
               <div className="profile-facts">
                 <span>
                   PLAYER XP<strong>{selected.xp.toLocaleString()}</strong>
                 </span>
                 <span>
-                  CREW RANK<strong>DAY ONES</strong>
+                  CREW RANK<strong>{rankName.toUpperCase()}</strong>
                 </span>
               </div>
               {selected.id === 0 ? (
                 <Button variant="outline" onClick={onOpenAccount}>
-                  {accountName ? "Switch demo profile" : "Sign in or register"}
+                  {accountName ? "Switch account" : "Sign in or register"}
                 </Button>
               ) : (
                 <>
@@ -121,48 +117,33 @@ export default function CrewDialogs({
               )}
             </>
           )}
-          {modal === "create" && <MissionForm members={members} onCreate={onCreate} />}
+          {modal === "create" && (
+            <MissionForm members={members} onCreate={onCreate} spot={meetSpot} />
+          )}
           {modal === "invite" && (
-            <>
-              <div className="modal-symbol">
-                <Users size={35} />
-              </div>
-              <h2>Invite a Friend</h2>
-              <div className="invite-code">
-                {demoInviteCode} <LockKeyhole size={18} />
-              </div>
-              <Button
-                onClick={() => {
-                  if (!navigator.clipboard) {
-                    notify("COPY UNAVAILABLE");
-                    return;
-                  }
-                  navigator.clipboard.writeText(demoInviteCode).then(
-                    () => notify("CREW CODE COPIED"),
-                    () => notify("COPY UNAVAILABLE"),
-                  );
-                }}
-              >
-                <Copy size={16} /> COPY CREW CODE
-              </Button>
-              <small className="prototype-note">Invitation preview · Not connected yet</small>
-            </>
+            <CrewInvite signedIn={signedIn} notify={notify} onOpenAccount={onOpenAccount} />
           )}
           {modal === "notifications" && (
             <>
               <h2>Notifications</h2>
-              {[
-                [Target, "NEW MISSION AVAILABLE", "Late Night Manoushe Run · Tonight, 11:30 PM"],
-                [Link2, "CREW MEMBER IN RANGE", "Sarah is 85 m away"],
-                [RelationshipHeart, "KARIM WILL APPRECIATE THIS", "Pick up his usual order"],
-                [Trophy, "AWARD UNLOCKED", "7 days strong · Keep the streak alive"],
-              ].map(([Icon, title, desc], i) => (
+              {missionAlerts?.length === 0 && (
+                <p>Nothing new. Missions you haven't answered show here.</p>
+              )}
+              {(
+                missionAlerts?.map((desc) => [Target, "NEW MISSION AVAILABLE", desc]) ?? [
+                  [Target, "NEW MISSION AVAILABLE", "Late Night Manoushe Run · Tonight, 11:30 PM"],
+                  [Link2, "CREW MEMBER IN RANGE", "Sarah is 85 m away"],
+                  [RelationshipHeart, "KARIM WILL APPRECIATE THIS", "Pick up his usual order"],
+                  [Trophy, "AWARD UNLOCKED", "7 days strong · Keep the streak alive"],
+                ]
+              ).map(([Icon, title, desc], i) => (
                 <Button
                   variant="ghost"
                   className="notification-row"
-                  key={title}
+                  key={title + desc}
                   onClick={() => {
-                    onOpenNotification(i);
+                    // Mission alerts all open the Missions tab, the first destination.
+                    onOpenNotification(missionAlerts ? 0 : i);
                   }}
                 >
                   <Icon size={21} />
@@ -198,7 +179,13 @@ export default function CrewDialogs({
               </Button>
             </>
           )}
-          {modal === "auth" && <CrewAccount onEnter={onSignIn} />}
+          {modal === "auth" && (
+            <CrewAccount
+              onEnter={onSignIn}
+              notify={notify}
+              initialMode={recovering ? "reset" : "signIn"}
+            />
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

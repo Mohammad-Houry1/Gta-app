@@ -1,6 +1,8 @@
 import { ArrowUpRight, Check, CheckCircle2, Clock, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Portrait } from "./CrewUI";
+import { crew } from "./data";
+import MissionFlow from "./MissionFlow";
 import { WantedStar } from "./CrewSymbols";
 import styles from "./MissionCard.module.css";
 
@@ -31,7 +33,12 @@ function Stars({ count = 3, status }) {
   );
 }
 
-export default function MissionCard({ mission, onAction, onComplete, onOpenWaypoint }) {
+// Sample missions show the sample crew, the first `ready` of them in.
+function sampleFaces(ready) {
+  return crew.map(({ name }, i) => ({ name, ready: i < ready }));
+}
+
+export default function MissionCard({ mission, onAction, onComplete, onOpenWaypoint, onFlow }) {
   const title = mission.title.replaceAll("\n", " ");
   return (
     <article className={styles.card} data-status={mission.status}>
@@ -70,8 +77,8 @@ export default function MissionCard({ mission, onAction, onComplete, onOpenWaypo
         </div>
         <div className={styles.ready}>
           <div className={styles.avatars}>
-            {[0, 1, 2, 3].map((i) => (
-              <Portrait key={i} person={i} className={i >= mission.ready ? styles.notReady : ""} />
+            {(mission.faces ?? sampleFaces(mission.ready)).map(({ name, ready }, i) => (
+              <Portrait key={i} person={i} name={name} className={ready ? "" : styles.notReady} />
             ))}
           </div>
           <span>
@@ -82,34 +89,38 @@ export default function MissionCard({ mission, onAction, onComplete, onOpenWaypo
           </span>
         </div>
       </div>
-      <div className={styles.actions}>
-        {mission.status === "accepted" ? (
-          <>
-            <Button onClick={() => onComplete(mission, true)}>
-              <CheckCircle2 size={15} /> COMPLETE
-            </Button>
-            <Button variant="ghost" onClick={() => onComplete(mission, false)}>
-              <X size={15} /> CANCEL
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={() => onAction(mission.id, "accepted")}>
-              <Check size={15} /> ACCEPT
-            </Button>
-            <Button variant="ghost" onClick={() => onAction(mission.id, "delayed")}>
-              <Clock size={15} /> DELAY
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => onAction(mission.id, "declined")}
-              disabled={mission.status === "declined"}
-            >
-              <X size={15} /> {mission.status === "declined" ? "DECLINED" : "DECLINE"}
-            </Button>
-          </>
-        )}
-      </div>
+      {mission.flow ? (
+        <MissionFlow mission={mission} onAction={onAction} onFlow={onFlow} />
+      ) : (
+        <div className={styles.actions}>
+          {mission.status === "accepted" ? (
+            <>
+              <Button onClick={() => onComplete(mission, true)}>
+                <CheckCircle2 size={15} /> COMPLETE
+              </Button>
+              <Button variant="ghost" onClick={() => onComplete(mission, false)}>
+                <X size={15} /> CANCEL
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button onClick={() => onAction(mission.id, "accepted")}>
+                <Check size={15} /> ACCEPT
+              </Button>
+              <Button variant="ghost" onClick={() => onAction(mission.id, "delayed")}>
+                <Clock size={15} /> DELAY
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => onAction(mission.id, "declined")}
+                disabled={mission.status === "declined"}
+              >
+                <X size={15} /> {mission.status === "declined" ? "DECLINED" : "DECLINE"}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
     </article>
   );
 }

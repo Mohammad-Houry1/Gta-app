@@ -19,8 +19,7 @@
   margin: 0 0 3px;
 }
 
-.heading p,
-.hint {
+.heading p {
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
@@ -65,11 +64,24 @@
 }
 
 .form > button,
-.demoButton {
+.links button,
+button.links {
   text-transform: uppercase;
 }
 
-.error {
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.error,
+.notice {
   color: var(--destructive);
   font-size: 0.8125rem;
+}
+
+.notice {
+  color: var(--foreground);
 }

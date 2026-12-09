@@ -13,9 +13,10 @@ const wantedLevels = [
   "Absolute chaos",
 ];
 
-export default function MissionForm({ members, onCreate }) {
+// `spot` ({ coordinates, label }) prefills the meetup spot, e.g. from the map.
+export default function MissionForm({ members, onCreate, spot }) {
   const pickerId = useId();
-  const [waypoint, setWaypoint] = useState(null);
+  const [waypoint, setWaypoint] = useState(spot?.coordinates ?? null);
   const [pinDraft, setPinDraft] = useState(undefined);
   const [error, setError] = useState("");
   const pickerOpen = pinDraft !== undefined;
@@ -63,6 +64,7 @@ export default function MissionForm({ members, onCreate }) {
           <input
             name="location"
             aria-label="Meetup spot"
+            defaultValue={spot?.label ?? ""}
             placeholder="Name the spot or pick it on the map"
             maxLength={100}
           />

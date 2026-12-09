@@ -23,33 +23,14 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding-block: calc(5px + env(safe-area-inset-top)) 5px;
 }
 
-.wordmark,
 .headerActions {
   display: flex;
   align-items: center;
   gap: 9px;
-}
-
-.wordmark > svg {
-  color: var(--primary);
-  flex: none;
-}
-
-.wordmark strong {
-  display: block;
-  font: 600 1.125rem/1.15 var(--font-display);
-  text-transform: uppercase;
-}
-
-.wordmark div > span {
-  display: block;
-  margin-block-start: 3px;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
 }
 
 .headerActions {
