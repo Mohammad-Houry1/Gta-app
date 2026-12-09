@@ -77,6 +77,9 @@ export const crewHotspots = [
   {
     id: "furn",
     name: "Furn Beaino",
+    kind: "food",
+    type: "Bakery",
+    about: "The crew's late-night manoushe stop in Hamra.",
     hours: 14,
     zone: [
       [35.48286, 33.89686],
@@ -93,6 +96,9 @@ export const crewHotspots = [
   {
     id: "cafe",
     name: "Hamra café corner",
+    kind: "cafe",
+    type: "Café",
+    about: "The crew's coffee corner. Plans get made here.",
     hours: 9,
     zone: [
       [35.4799, 33.89507],
@@ -107,6 +113,9 @@ export const crewHotspots = [
   {
     id: "corniche",
     name: "Corniche bench",
+    kind: "seafront",
+    type: "Seafront",
+    about: "A bench on the seafront walk. Sunsets and long talks.",
     hours: 5,
     zone: [
       [35.47747, 33.90062],

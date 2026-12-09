@@ -133,34 +133,22 @@ export function RelationshipHeart({ size = 16, score = 75 }) {
   );
 }
 
-// The game's bond pop-up icons: "+" pink heart, "+" heart on fire, "−" broken heart.
-const changes = {
-  positive: { plus: true, tier: "in-sync", color: "#f44a88" },
-  extreme: { plus: true, tier: "unbreakable", color: "#fd9e4c" },
-  negative: { plus: false, tier: "strained", color: "#a39cea" },
-};
-
-export function RelationshipChange({ kind = "positive", size = 18 }) {
-  const { plus, tier, color } = changes[kind];
+// The game's bond pop-up icon, measured from gameplay: a flat pink heart and a
+// "+" a third of its width, set well apart, both outlined. With `pop` it plays
+// the game's entrance (CrewSymbols.module.css).
+export function RelationshipChange({ size = 18, pop = false }) {
   return (
     <svg
-      width={(size * 34) / 24}
+      width={(size * 37) / 24}
       height={size}
-      viewBox="0 0 34 24"
+      viewBox="0 0 37 24"
       aria-hidden="true"
-      className={`${styles.symbol} ${styles.change}`}
-      style={{ "--sign": color }}
+      className={pop ? `${styles.symbol} ${styles.pop}` : styles.symbol}
     >
-      <path
-        d={
-          plus
-            ? "M3.4 10.4V8.3h3.2v2.1h2.1v3.2H6.6v2.1H3.4v-2.1H1.3v-3.2Z"
-            : "M1.3 10.4h7.4v3.2H1.3Z"
-        }
-        className={styles.sign}
-      />
-      <g transform="translate(10 0)">
-        <HeartArt tier={tier} />
+      <path d="M3.3 9.15h2.6v1.8h1.8v2.6H5.9v1.8H3.3v-1.8H1.5v-2.6h1.8Z" className={styles.plus} />
+      <g transform="translate(13.7 0)">
+        {pop && <path d={heart} className={styles.spark} />}
+        <path d={heart} className={styles.bondHeart} />
       </g>
     </svg>
   );

@@ -276,15 +276,15 @@ export default function CrewApp() {
           )}
         </div>
       )}
-      {/* The game's bond pop-up: "+♥" rises on the right edge. */}
+      {/* The game's "+♥" pop-up on the right edge, timed from gameplay. */}
       {heartPops > 0 && (
         <span
           key={heartPops}
-          className="heart-rise"
+          className="heart-pop"
           aria-hidden="true"
           onAnimationEnd={(event) => event.target === event.currentTarget && setHeartPops(0)}
         >
-          <RelationshipChange size={44} />
+          <RelationshipChange pop />
         </span>
       )}
       <CrewDialogs

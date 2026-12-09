@@ -1,5 +1,6 @@
 .map {
   position: relative;
+  container-type: inline-size;
   isolation: isolate;
   overflow: hidden;
   block-size: clamp(290px, 54dvh, 500px);
@@ -117,6 +118,129 @@
   color: #fff;
   font: 700 11px/1 var(--font-display);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+
+/* Place pins, sized like the game's: 30/1080 of the screen's height. */
+.placePin {
+  color: var(--symbol-outline);
+  pointer-events: none;
+}
+
+/* A 44px tap target: a pin hangs from its bottom edge, the bench sits centred. */
+.pinButton,
+.pinButton:hover:not(:disabled) {
+  align-items: flex-end;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+
+.pinButton .bench {
+  align-self: center;
+}
+
+/* The game's place card, measured at 1080p: a 535x250 dark see-through panel
+   with square corners and a light hairline on top, the name, a line about the
+   place, then label/value rows split by a hairline. Text matches the game's
+   cap heights (25px title, 17px rest; Passion One caps are 0.62em) and its
+   baselines. It scales with the screen like the pins, shrinks to fit a narrow
+   map, and fades in over 0.17s as in the footage. */
+.placeCard {
+  --u: min(100vh / 1080, (100cqw - 16px) / 535);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(535 * var(--u));
+  padding: calc(16.3 * var(--u)) calc(20 * var(--u)) calc(11 * var(--u));
+  border-top: 1px solid var(--card-hairline);
+  background: var(--card-panel);
+  color: #fff;
+  font-family: var(--font-display);
+  animation: place-card-in 167ms linear both;
+}
+
+.placeCard strong {
+  display: block;
+  font-size: calc(40.3 * var(--u));
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.placeCard p {
+  margin: calc(5.1 * var(--u)) 0 calc(3.3 * var(--u));
+  font-size: calc(27.4 * var(--u));
+  line-height: calc(39 * var(--u));
+}
+
+.placeCard dl {
+  margin: 0;
+}
+
+.placeCard dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: calc(9.5 * var(--u)) calc(14 * var(--u)) calc(10.1 * var(--u)) 0;
+  font-size: calc(27.4 * var(--u));
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.placeCard dl div + div {
+  border-top: 1px solid var(--card-divider);
+}
+
+.placeCard dd {
+  margin: 0;
+}
+
+/* Opacity at each frame of the game's fade, 30 frames a second. */
+@keyframes place-card-in {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.19;
+  }
+  40% {
+    opacity: 0.48;
+  }
+  60% {
+    opacity: 0.74;
+  }
+  80% {
+    opacity: 0.93;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.placePin svg {
+  display: block;
+  width: calc(100vh * 26 / 1080);
+  height: calc(100vh * 30 / 1080);
+}
+
+.placePin .bench {
+  width: calc(100vh * 28 / 1080);
+  height: calc(100vh * 22 / 1080);
+}
+
+.pinShape {
+  fill: var(--pin-drink);
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* The outline sits outside the shape, 2px wide, as on the game's fish. */
+.silhouette {
+  fill: var(--pin-activity);
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
 }
 
 .pinMarker {

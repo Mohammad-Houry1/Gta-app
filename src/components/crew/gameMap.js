@@ -99,9 +99,11 @@ function restyleMap(original, { labels, minimap }) {
     if (/poi|transit|aeroway|housenumber|boundary|building/.test(layer.id)) continue;
     if (layer.type === "symbol") {
       // The game's map is nearly bare: white district names only, none on the minimap.
+      // They use the app font, which MapLibre draws itself (the style has no glyphs URL).
       if (labels && layer["source-layer"] === "place")
         layers.push({
           ...layer,
+          layout: { ...layer.layout, "text-font": ["Passion One"] },
           paint: {
             ...layer.paint,
             "text-color": "#f4f6f8",
@@ -164,7 +166,9 @@ function restyleMap(original, { labels, minimap }) {
           paint: { "fill-color": colors.building, "fill-outline-color": colors.buildingEdge },
         },
   );
-  return { ...original, layers };
+  const style = { ...original, layers };
+  delete style.glyphs;
+  return style;
 }
 
 export async function loadGameStyle({ labels = true, minimap = false } = {}) {
@@ -238,6 +242,49 @@ export function addCrewBlips(map, Marker) {
     element.textContent = label;
     element.setAttribute("aria-hidden", "true");
     return new Marker({ element }).setLngLat(coordinates).addTo(map);
+  });
+}
+
+// Place pins from the game's pause map, measured at 1080p: a 26×24 rounded
+// square with a short point, a 2px near-black outline, a pastel fill and a
+// dark symbol. The symbols are drawn for this app.
+const pinShape =
+  "M5 1h16a4 4 0 0 1 4 4v14a4 4 0 0 1-4 4h-4l-4 5-4-5H5a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Z";
+const line = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const pinSymbols = {
+  // Fork and knife, the sign the game's map filter uses for food.
+  food: `<path ${line} stroke-width="1.7" d="M7.2 5v4a2 2 0 0 0 4 0V5M9.2 5v4M9.2 11v8.4M16 5.2v14.2"/><path fill="currentColor" d="M16 5.2c1.9.6 2.9 2.7 2.9 5.9v2.4H16Z"/>`,
+  cafe: `<path fill="currentColor" d="M6.8 9.4H17v3.8a4.3 4.3 0 0 1-4.3 4.3h-1.6a4.3 4.3 0 0 1-4.3-4.3Z"/><path ${line} stroke-width="1.6" d="M17 10.4h.9a2.1 2.1 0 0 1 0 4.2H17M6 19.6h12M10 4.6c-.9.8-.9 1.8 0 2.6M13.6 4.6c-.9.8-.9 1.8 0 2.6"/>`,
+};
+// Outdoor spots get no pin: the game draws its fishing spots as a lavender
+// silhouette with the same outline, so the Corniche bench is a bench.
+const bench =
+  "M5 3h18a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3ZM4 9.5h20a1.5 1.5 0 0 1 0 3H4a1.5 1.5 0 0 1 0-3ZM7 5h2v5H7Zm12 0h2v5h-2ZM5.5 12H8v7H5.5ZM20 12h2.5v7H20Z";
+
+export function placeIcon(kind) {
+  return kind in pinSymbols
+    ? `<svg viewBox="0 0 26 30" aria-hidden="true"><path class="${styles.pinShape}" d="${pinShape}"/>${pinSymbols[kind]}</svg>`
+    : `<svg viewBox="0 0 28 22" aria-hidden="true" class="${styles.bench}"><path class="${styles.silhouette}" d="${bench}"/></svg>`;
+}
+
+// Interactive pins come back empty, for the map to render their buttons into.
+export function addPlacePins(map, Marker, interactive) {
+  return crewHotspots.map((place) => {
+    const element = document.createElement("div");
+    element.className = styles.placePin;
+    if (!interactive) {
+      element.setAttribute("aria-hidden", "true");
+      element.innerHTML = placeIcon(place.kind);
+    }
+    // It sits in the middle of the hangout's zone.
+    const middle = place.zone.reduce(
+      ([x, y], [lng, lat]) => [x + lng / place.zone.length, y + lat / place.zone.length],
+      [0, 0],
+    );
+    new Marker({ element, anchor: place.kind in pinSymbols ? "bottom" : "center" })
+      .setLngLat(middle)
+      .addTo(map);
+    return { place, element };
   });
 }
 

@@ -1,7 +1,8 @@
 :root {
   color-scheme: dark;
-  --font-sans: "Poppins", system-ui, sans-serif;
-  --font-display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  /* Passion One Bold: the free font closest to Pricedown, the GTA font. Used for all text. */
+  --font-sans: "Passion One", Impact, "Arial Black", sans-serif;
+  --font-display: var(--font-sans);
   --tab-bar-size: 56px;
 
   --background: oklch(0.16 0.018 310);
@@ -59,6 +60,17 @@
   --heart-violet: oklch(0.71 0.125 308);
   --heart-coral-light: oklch(0.88 0.122 63);
   --heart-coral: oklch(0.72 0.177 29);
+  /* The +♥ pop-up's flat pink, sampled from gameplay frames. */
+  --bond-pink: #ce5784;
+  /* Map icon fills, sampled from the game's pause map: pale blue on its bar
+     and drink-shop pins, lavender on its fishing-spot fish. */
+  --pin-drink: #cedded;
+  --pin-activity: #c1a2ee;
+  /* The game's place card: a dark see-through panel with a light hairline on
+     top and a darker one between rows, sampled from its pause map. */
+  --card-panel: rgb(12 20 32 / 0.78);
+  --card-hairline: #5b5e5b;
+  --card-divider: #535c62;
   --symbol-outline: oklch(0.14 0.017 306);
   --star-idle: oklch(0.69 0.019 315);
   --star-lit: oklch(0.98 0.018 89);
@@ -1429,41 +1441,39 @@ progress::-moz-progress-bar {
   }
 }
 
-/* The bond pop-up: "+♥" pops in on the right edge and floats away. */
-.heart-rise {
+/* The +♥ pop-up, measured from gameplay: it sits still on the right edge,
+   centred 38.5% down the screen, the heart 3.75% of the screen tall. Its
+   entrance lives with the icon (CrewSymbols.module.css). In the footage it
+   stays at least 4.5s and every clip cuts away before it goes, so the ending
+   (a quick fade at 4.6s) is a guess. */
+.heart-pop {
   position: fixed;
   z-index: 110;
-  inset-block-start: 44%;
+  inset-block-start: 38.5%;
   inset-inline-end: max(16px, env(safe-area-inset-right));
+  translate: 0 -50%;
   pointer-events: none;
-  filter: drop-shadow(0 0 10px rgb(246 65 136 / 0.6));
-  animation: heart-rise 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: heart-pop-out 4.85s both;
 }
 
-@keyframes heart-rise {
-  0% {
-    opacity: 0;
-    transform: translateY(16px) scale(0.4);
-  }
-  14% {
-    opacity: 1;
-    transform: translateY(0) scale(1.2);
-  }
-  24% {
-    transform: translateY(0) scale(1);
-  }
-  72% {
+.heart-pop svg {
+  width: calc(5vh * 37 / 24);
+  height: 5vh;
+}
+
+@keyframes heart-pop-out {
+  0%,
+  95% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: translateY(-90px) scale(0.92);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .crew-toast,
-  .heart-rise {
+  .heart-pop {
     animation-name: fade-only;
   }
 }

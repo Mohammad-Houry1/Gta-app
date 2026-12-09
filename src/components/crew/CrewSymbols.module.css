@@ -63,9 +63,136 @@
   fill: #fff;
 }
 
-.sign {
-  fill: var(--sign);
-  filter: drop-shadow(0 0 2px var(--sign));
+/* The +♥ pop-up icon: flat pink with a near-black outline drawn outside the
+   shape, as in gameplay. */
+.plus,
+.bondHeart,
+.spark {
+  fill: var(--bond-pink);
+  stroke: var(--symbol-outline);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+
+/* Its entrance, timed frame by frame from gameplay: the "+" fades in, a small
+   heart flashes on the heart's spot and shrinks away upward, then the heart
+   grows up from its tip to 105%, dips to 92% and settles by 0.85s. */
+.spark {
+  display: none;
+}
+
+.pop .plus {
+  animation: plus-in 50ms ease-out both;
+}
+
+.pop .spark {
+  display: inline;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bond-spark 200ms ease-in both;
+}
+
+.pop .bondHeart {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation:
+    bond-heart 810ms 30ms linear both,
+    bond-leave 240ms 4.6s ease-in forwards;
+}
+
+@keyframes plus-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bond-spark {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.45);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0) scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0);
+  }
+}
+
+/* The heart's size and opacity, measured every 30th of a second in gameplay:
+   it fades in while it grows. */
+@keyframes bond-heart {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  4.9% {
+    opacity: 0.45;
+    transform: scale(0.27);
+  }
+  8.6% {
+    opacity: 0.6;
+    transform: scale(0.5);
+  }
+  13.6% {
+    opacity: 0.75;
+    transform: scale(0.58);
+  }
+  17.3% {
+    opacity: 0.9;
+    transform: scale(0.67);
+  }
+  21% {
+    opacity: 1;
+    transform: scale(0.74);
+  }
+  25.9% {
+    transform: scale(0.86);
+  }
+  29.6% {
+    transform: scale(0.95);
+  }
+  33.3% {
+    transform: scale(1);
+  }
+  38.3% {
+    transform: scale(1.03);
+  }
+  43.8% {
+    transform: scale(1.05);
+  }
+  50.6% {
+    transform: scale(1.04);
+  }
+  58% {
+    transform: scale(1.01);
+  }
+  66.7% {
+    transform: scale(0.92);
+  }
+  75.3% {
+    transform: scale(0.96);
+  }
+  82.7% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* The ending is a guess (every clip cuts away first): the heart leaves the way
+   the small heart does. It scales from its tip, so it rises twice as far. */
+@keyframes bond-leave {
+  from {
+    transform: translateY(0) scale(1);
+  }
+  to {
+    transform: translateY(-20px) scale(0);
+  }
 }
 
 /* Motion: hearts pop on every score change, then keep beating. The closer
@@ -254,6 +381,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pop .spark {
+    display: none;
+  }
+
+  .pop .plus,
+  .pop .bondHeart,
   .heart,
   .crack,
   .leftHalf,

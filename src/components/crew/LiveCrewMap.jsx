@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { LocateFixed, MapPin, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import styles from "./CrewMap.module.css";
@@ -6,11 +7,13 @@ import { crewHotspots, demoRoute } from "./data";
 import {
   addCrewBlips,
   addCrewLayers,
+  addPlacePins,
   distanceLabel,
   hottest,
   loadGameStyle,
   loadRenderer,
   markerElement,
+  placeIcon,
   routeData,
   watchPosition,
 } from "./gameMap";
@@ -19,6 +22,9 @@ const beirut = [35.4836, 33.8965];
 
 export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChange, picker }) {
   const canvas = useRef(null);
+  const frame = useRef(null);
+  const card = useRef(null);
+  const cardId = useId();
   const initialWaypoint = useRef(waypoint);
   const follow = useRef(true);
   const [surface, setSurface] = useState(null);
@@ -28,6 +34,8 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
   const [position, setPosition] = useState(null);
   const [locationError, setLocationError] = useState("");
   const [foreground, setForeground] = useState(() => !document.hidden);
+  const [pins, setPins] = useState([]);
+  const [open, setOpen] = useState(null);
 
   useEffect(() => {
     function onVisibilityChange() {
@@ -66,11 +74,20 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
       map.addControl(new library.AttributionControl({ compact: true }), "bottom-right");
       map.on("dragstart", () => {
         follow.current = false;
+        setOpen(null);
       });
-      map.on("click", ({ lngLat }) => onWaypointChange(lngLat.wrap().toArray()));
+      // Tapping a place icon opens its card instead of dropping a waypoint.
+      map.on("click", ({ lngLat, originalEvent }) => {
+        if (originalEvent.target.closest?.("[data-place]")) return;
+        setOpen(null);
+        onWaypointChange(lngLat.wrap().toArray());
+      });
       map.once("load", () => {
         clearTimeout(timeout);
         addCrewLayers(map, { route: picker ? [] : demoRoute, heat: !picker });
+        const placePins = addPlacePins(map, library.Marker, !picker);
+        setPins(picker ? [] : placePins);
+        setOpen(null);
         if (!picker) addCrewBlips(map, library.Marker);
         setSurface({ map, Marker: library.Marker, LngLat: library.LngLat });
         setMapState("ready");
@@ -160,6 +177,41 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
     return () => marker.remove();
   }, [surface, waypoint, picker]);
 
+  // As in the game, the card sits beside its icon: its left edge 90 units right
+  // of the icon's middle (mirrored near the map's right edge), its top 87 above.
+  // A phone map is too narrow for that, so there it sits above the icon, or
+  // below it. It follows the icon as the map zooms; a drag closes it.
+  useLayoutEffect(() => {
+    if (!surface || !open) return;
+    const { map } = surface;
+    function place() {
+      const box = frame.current.getBoundingClientRect();
+      const icon = open.element.querySelector("svg").getBoundingClientRect();
+      const element = card.current;
+      const { offsetWidth: width, offsetHeight: height } = element;
+      const unit = width / 535;
+      const margin = 8;
+      const fit = (value, room) => Math.max(margin, Math.min(value, room - margin));
+      const x = icon.left + icon.width / 2 - box.left;
+      let left = x + 90 * unit;
+      let top = fit(icon.top + icon.height / 2 - box.top - 87 * unit, box.height - height);
+      if (left + width > box.width - margin) left = x - 90 * unit - width;
+      if (left < margin) {
+        left = fit(x - width / 2, box.width - width);
+        top = icon.top - box.top - margin - height;
+        if (top < margin) top = icon.bottom - box.top + margin;
+      }
+      element.style.translate = `${left}px ${top}px`;
+    }
+    place();
+    map.on("move", place);
+    map.on("resize", place);
+    return () => {
+      map.off("move", place);
+      map.off("resize", place);
+    };
+  }, [surface, open]);
+
   function toggleTracking() {
     follow.current = true;
     setPosition(null);
@@ -193,7 +245,11 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
 
   return (
     <section aria-label={picker ? "Waypoint picker" : "Live map"}>
-      <div className={picker ? `${styles.map} ${styles.pickerMap}` : styles.map} data-no-swipe>
+      <div
+        className={picker ? `${styles.map} ${styles.pickerMap}` : styles.map}
+        ref={frame}
+        data-no-swipe
+      >
         {mapState !== "ready" && fallback}
         <div ref={canvas} className={styles.liveCanvas} data-ready={mapState === "ready"} />
         <div className={styles.fade} aria-hidden="true" />
@@ -248,6 +304,41 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
               {picker ? <MapPin size={18} /> : <LocateFixed size={18} />}
             </Button>
           </div>
+        )}
+        {open && (
+          <div key={open.place.id} ref={card} id={cardId} className={styles.placeCard}>
+            <strong>{open.place.name}</strong>
+            <p>{open.place.about}</p>
+            <dl>
+              <div>
+                <dt>Type</dt>
+                <dd>{open.place.type}</dd>
+              </div>
+              <div>
+                <dt>Time together</dt>
+                <dd>{open.place.hours} h</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+        {pins.map(({ place, element }) =>
+          createPortal(
+            <Button
+              variant="ghost"
+              size="icon"
+              className={styles.pinButton}
+              data-place={place.id}
+              aria-label={place.name}
+              aria-expanded={open?.place === place}
+              aria-controls={cardId}
+              onClick={() =>
+                setOpen((current) => (current?.place === place ? null : { place, element }))
+              }
+              dangerouslySetInnerHTML={{ __html: placeIcon(place.kind) }}
+            />,
+            element,
+            place.id,
+          ),
         )}
       </div>
       {(!picker || mapState === "unavailable") && (
