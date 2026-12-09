@@ -28,6 +28,7 @@ export default function LiveMinimap({
   card = false,
   demo = true,
   target = null,
+  blips = [],
 }) {
   const canvas = useRef(null);
   const [surface, setSurface] = useState(null);
@@ -105,12 +106,16 @@ export default function LiveMinimap({
   // Pink route along real roads from you to the meetup pin.
   const road = useRoadRoute(here && destination ? [here, destination] : null);
 
+  // Real crew blips change as friends move; redrawn when a position changes.
+  const latestBlips = useRef(blips);
+  latestBlips.current = blips;
+  const blipsKey = blips.map(({ label, coordinates }) => label + coordinates).join();
   useEffect(() => {
     if (!surface) return;
     const { map, Marker } = surface;
     for (const id of ["crew-heat-fill", "crew-heat-line"])
       map.setLayoutProperty(id, "visibility", demo ? "visible" : "none");
-    const blips = demo ? addCrewBlips(map, Marker) : [];
+    const blips = demo ? addCrewBlips(map, Marker) : addCrewBlips(map, Marker, latestBlips.current);
     const pin =
       destination &&
       new Marker({ element: markerElement("pin") }).setLngLat(destination).addTo(map);
@@ -118,7 +123,7 @@ export default function LiveMinimap({
       blips.forEach((blip) => blip.remove());
       pin?.remove();
     };
-  }, [surface, demo, destination]);
+  }, [surface, demo, destination, blipsKey]);
   const route = road.line;
   const bearing = fix && !ghost ? fix.heading : 0;
 

@@ -2,7 +2,7 @@
 
 How the app is put together, and the rules for missions, XP, levels and relationships. Numbers marked **(tunable)** are starting values to adjust after the crew has used the app for a few weeks.
 
-Status: proposal. Built so far: accounts, invite codes, unique nicknames, the real crew list, and shared missions with accept, delay and decline. Missions still pass on one person's tap for a flat 250 XP; the confirmation, XP and relationship rules below replace that.
+Status: built (supabase/04, 05 and 06 SQL files): check-ins, crew confirmation, XP, relationship points and favors. Also built: player levels, crew awards, drift (applied when someone opens the app), shared locations with auto check-in within 150 m of the pin, and the no-show warning. Not built yet: Meet Up and Check In points (they need Radio).
 
 ## 1. Architecture
 
@@ -36,11 +36,13 @@ Principles:
 | `invites` | single-use codes, 7-day expiry, max 6 per crew | built |
 | `missions` | title, description, start time, place, pin, stars, type, state | built |
 | `mission_responses` | each member's accept / delay / decline | built |
-| `mission_checkins` | who showed up, and when | planned |
-| `mission_reports` | the proposed end of a mission: start, end, who was there | planned |
-| `mission_votes` | each participant's confirm or dispute of a report | planned |
-| `xp_events` | ledger: user, amount, reason, mission | planned |
-| `relationship_events` | ledger: pair of members, points, reason | planned |
+| `mission_checkins` | who showed up, and when | built |
+| `mission_reports` | the proposed end of a mission: start, end, who was there | built |
+| `mission_votes` | each participant's confirm or dispute of a report | built |
+| `xp_events` | ledger: user, amount, reason, mission | built |
+| `relationship_events` | ledger: pair of members, points, reason | built |
+| `favors` | a favor one member does for another; the friend confirms it | built |
+| `member_locations` | each member's last shared position, deleted when sharing stops | built |
 
 ## 2. Mission lifecycle
 

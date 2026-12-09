@@ -1,0 +1,16 @@
+.card {
+  display: grid;
+  gap: 6px;
+}
+
+.actions {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 6px;
+  margin-block-start: 4px;
+}
+
+.actions button {
+  min-block-size: 40px;
+}

@@ -1,0 +1,74 @@
+.group {
+  display: grid;
+  gap: 10px;
+}
+
+.bar {
+  display: block;
+  border-radius: 4px;
+  background:
+    linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.1) 50%, transparent 100%) 0 0 / 200%
+      100% no-repeat,
+    var(--surface);
+  animation: shimmer 1.3s linear infinite;
+}
+
+.bar[data-round] {
+  flex: none;
+  border-radius: 50%;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--border);
+}
+
+.lines {
+  display: grid;
+  flex: 1;
+  gap: 7px;
+}
+
+.cards {
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+.card,
+.stat {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.18);
+}
+
+.stats {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.stat {
+  justify-items: start;
+}
+
+@keyframes shimmer {
+  from {
+    background-position:
+      150% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -50% 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}

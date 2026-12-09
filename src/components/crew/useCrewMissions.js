@@ -69,6 +69,8 @@ function toCard(row, userId, roster) {
 export default function useCrewMissions(userId, roster) {
   const [rows, setRows] = useState([]);
   const [xpRows, setXpRows] = useState([]);
+  // True once the first load has finished, so level-ups aren't confused with loading.
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     const [missions, xp] = await Promise.all([
@@ -79,10 +81,11 @@ export default function useCrewMissions(userId, roster) {
         )
         .neq("state", "cancelled")
         .order("starts_at"),
-      supabase.from("xp_events").select("user_id, amount"),
+      supabase.from("xp_events").select("user_id, amount, mission_id"),
     ]);
     if (missions.data) setRows(missions.data);
     if (xp.data) setXpRows(xp.data);
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -97,6 +100,7 @@ export default function useCrewMissions(userId, roster) {
       supabase.removeChannel(channel);
       setRows([]);
       setXpRows([]);
+      setLoaded(false);
     };
   }, [userId, load]);
 
@@ -174,5 +178,78 @@ export default function useCrewMissions(userId, roster) {
   const xpOf = (id) =>
     xpRows.filter(({ user_id }) => user_id === id).reduce((total, { amount }) => total + amount, 0);
 
-  return { missions, history, hotspots, crewXp, xpOf, create, respond, checkIn, end, vote, cancel };
+  // Crew awards (docs/game-rules.md, section 6), from check-ins and responses.
+  // Each is { title, detail, userId } with the holder, or null userId when nobody qualifies yet.
+  const monthAgo = Date.now() - 30 * 86400000;
+  const started = rows.filter(({ starts_at }) => {
+    const at = new Date(starts_at).getTime();
+    return at < Date.now() && at > monthAgo;
+  });
+  const tally = () => new Map();
+  const bump = (map, id, by = 1) => map.set(id, (map.get(id) ?? 0) + by);
+  const accepted = tally();
+  const showed = tally();
+  const late = tally();
+  const spontaneous = tally();
+  for (const row of started) {
+    const checkins = many(row.mission_checkins);
+    for (const { user_id, status } of row.mission_responses ?? []) {
+      if (status !== "accepted") continue;
+      bump(accepted, user_id);
+      if (checkins.some((checkin) => checkin.user_id === user_id)) bump(showed, user_id);
+    }
+    for (const { user_id, checked_in_at } of checkins)
+      if (new Date(checked_in_at) - new Date(row.starts_at) > 30 * 60000) bump(late, user_id);
+    if (row.state === "passed" && new Date(row.starts_at) - new Date(row.created_at) < 3 * 3600000)
+      bump(spontaneous, row.created_by);
+  }
+  const top = (map, score = (id) => map.get(id)) =>
+    [...map.keys()].sort((a, b) => score(b) - score(a))[0] ?? null;
+  const reliable = top(accepted, (id) =>
+    accepted.get(id) >= 2 ? (showed.get(id) ?? 0) / accepted.get(id) : -1,
+  );
+  const awards = [
+    {
+      title: "MOST RELIABLE",
+      detail: "Shows up to the missions they accept",
+      userId: reliable && accepted.get(reliable) >= 2 ? reliable : null,
+    },
+    { title: "ALWAYS LATE", detail: "Most check-ins 30+ min late", userId: top(late) },
+    {
+      title: "MOST SPONTANEOUS",
+      detail: "Most missions planned under 3 h ahead",
+      userId: top(spontaneous),
+    },
+  ];
+
+  // What I earned on one mission, for the Mission Passed screen.
+  const myXpOn = (missionId) =>
+    xpRows
+      .filter(({ user_id, mission_id }) => user_id === userId && mission_id === missionId)
+      .reduce((total, { amount }) => total + amount, 0);
+  // Each mission's state and whether I was there, to spot it passing or failing.
+  const outcomes = rows.map(({ id, title, state, mission_checkins }) => ({
+    id,
+    title,
+    state,
+    mine: many(mission_checkins).some(({ user_id }) => user_id === userId),
+  }));
+
+  return {
+    missions,
+    history,
+    hotspots,
+    loaded,
+    awards,
+    crewXp,
+    xpOf,
+    myXpOn,
+    outcomes,
+    create,
+    respond,
+    checkIn,
+    end,
+    vote,
+    cancel,
+  };
 }

@@ -162,3 +162,19 @@
     animation: none;
   }
 }
+
+.mission,
+.heart {
+  margin: 0;
+  color: rgb(255 255 255 / 0.8);
+  font: 600 0.9375rem/1.2 var(--font-display);
+  text-transform: uppercase;
+  animation: track-in 700ms 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.heart {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--route-pink);
+}

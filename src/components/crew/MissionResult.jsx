@@ -2,13 +2,10 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { RelationshipChange } from "./CrewSymbols";
 import styles from "./MissionResult.module.css";
 
-const resultDetails = {
-  accepted: "You're in. The crew is counting on you.",
-  failed: "The mission was canceled.",
-};
-const passedXp = 250;
+const failedDetail = "The crew didn't confirm it. No XP this time.";
 
 // Counts the reward up from zero, like the game's end-of-mission tally.
 function useCountUp(target, active) {
@@ -32,8 +29,12 @@ function useCountUp(target, active) {
   return value;
 }
 
+// The full-screen end of a shared mission, shown to everyone who was there once
+// the crew's votes settle it. `result` is { kind: "passed" | "failed", title, xp,
+// hearts: [{ name, amount }] }, or null when closed.
 export default function MissionResult({ result, onClose }) {
-  const xp = useCountUp(passedXp, result === "passed");
+  const kind = result?.kind;
+  const xp = useCountUp(result?.xp ?? 0, kind === "passed");
   return (
     <Dialog.Root
       open={Boolean(result)}
@@ -42,21 +43,29 @@ export default function MissionResult({ result, onClose }) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Content className={styles.result} data-result={result}>
+        <Dialog.Content className={styles.result} data-result={kind}>
           <div className={styles.flash} aria-hidden="true" />
           <div className={styles.band}>
             <Dialog.Title className={styles.title}>
-              Mission <span>{result}</span>
+              Mission <span>{kind}</span>
             </Dialog.Title>
             <Dialog.Description className={styles.detail}>
-              {result === "passed" ? (
+              {kind === "passed" ? (
                 <>
-                  <span className={styles.xp}>+{xp}</span> CREW XP
+                  <span className={styles.xp}>+{xp}</span> XP
                 </>
               ) : (
-                resultDetails[result]
+                failedDetail
               )}
             </Dialog.Description>
+            {result?.title && <p className={styles.mission}>{result.title}</p>}
+            {kind === "passed" &&
+              result.hearts?.map(({ name, amount }) => (
+                <p key={name} className={styles.heart}>
+                  <RelationshipChange size={17} /> {name} {amount > 0 ? `+${amount}` : amount}{" "}
+                  relationship
+                </p>
+              ))}
           </div>
           <Dialog.Close asChild>
             <Button variant="ghost" className={styles.continue}>

@@ -307,8 +307,9 @@ export function addCrewLayers(map, { route, heat = true, minimap = false }) {
   });
 }
 
-export function addCrewBlips(map, Marker) {
-  return crewBlips.map(({ label, coordinates }) => {
+// Crew blips: the demo's sample crew, or real `blips` ({ label, coordinates }).
+export function addCrewBlips(map, Marker, blips = crewBlips) {
+  return blips.map(({ label, coordinates }) => {
     const element = document.createElement("div");
     element.className = styles.blip;
     element.textContent = label;

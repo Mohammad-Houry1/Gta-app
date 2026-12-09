@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocateFixed, MapPin, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { ListSkeleton } from "./Skeletons";
 import styles from "./CrewMap.module.css";
 import { crewHotspots, demoRoute } from "./data";
 import {
@@ -34,8 +35,12 @@ export default function LiveCrewMap({
   picker,
   demo = true,
   target = null,
-  places = crewHotspots,
+  places: placesProp = crewHotspots,
+  blips = [],
 }) {
+  // null while the crew's hotspots load.
+  const loadingPlaces = placesProp === null;
+  const places = placesProp ?? [];
   const canvas = useRef(null);
   const frame = useRef(null);
   const card = useRef(null);
@@ -122,6 +127,16 @@ export default function LiveCrewMap({
       map?.remove();
     };
   }, [attempt, onWaypointChange, picker, demo]);
+
+  // Friends sharing their location, redrawn as they move.
+  const latestBlips = useRef(blips);
+  latestBlips.current = blips;
+  const blipsKey = blips.map(({ label, coordinates }) => label + coordinates).join();
+  useEffect(() => {
+    if (!surface || picker || demo) return;
+    const markers = addCrewBlips(surface.map, surface.Marker, latestBlips.current);
+    return () => markers.forEach((marker) => marker.remove());
+  }, [surface, picker, demo, blipsKey]);
 
   // Heat zones and place icons follow the hotspots as missions pass.
   const latestPlaces = useRef(places);
@@ -426,7 +441,10 @@ export default function LiveCrewMap({
           <h3 id="crew-hotspots-title">
             Crew hotspots <span>Time together this month</span>
           </h3>
-          {places.length === 0 && <p>Pass a mission with a map pin and its spot shows here.</p>}
+          {loadingPlaces && <ListSkeleton rows={2} label="Loading hotspots" />}
+          {!loadingPlaces && places.length === 0 && (
+            <p>Pass a mission with a map pin and its spot shows here.</p>
+          )}
           <ul>
             {places.map(({ id, name, hours }) => (
               <li key={id} style={{ "--heat": hours / hottestOf(places) }}>

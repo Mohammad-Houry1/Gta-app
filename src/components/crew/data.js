@@ -1,3 +1,8 @@
+import { createContext } from "react";
+
+// Crew photos by nickname (nicknames are unique), provided by CrewApp once signed in.
+export const PhotoContext = createContext({});
+
 export const crew = [
   {
     id: 0,
@@ -60,6 +65,15 @@ export const ranks = [
 ];
 // Crew XP needed for each rank (docs/game-rules.md).
 const rankThresholds = [0, 1000, 3000, 6000, 10000, 15000];
+
+// Player level (docs/game-rules.md): reaching level n + 1 takes 500 × n more XP,
+// so level n starts at 250 × n × (n − 1) XP in total.
+export function playerLevel(totalXp) {
+  let level = 1;
+  while (250 * (level + 1) * level <= totalXp) level += 1;
+  const start = 250 * level * (level - 1);
+  return { level, xp: totalXp - start, next: 500 * level };
+}
 
 export function crewRank(xp) {
   const level = rankThresholds.findLastIndex((minimum) => xp >= minimum) + 1;

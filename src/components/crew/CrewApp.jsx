@@ -8,9 +8,14 @@ import { RelationshipChange } from "./CrewSymbols";
 import { Portrait } from "./CrewUI";
 import { HudMinimap } from "./CrewMap";
 import InstallPrompt from "./InstallPrompt";
-import { crew, crewRank, initialMissions, audioCue } from "./data";
-import { crewMembers, supabase } from "./supabase";
+import { crew, crewRank, initialMissions, audioCue, PhotoContext, playerLevel } from "./data";
+import { crewMembers, crewPhotos, savePhoto, supabase } from "./supabase";
+import useCrewBonds from "./useCrewBonds";
+import useCrewLocations, { metresBetween } from "./useCrewLocations";
+import { distanceLabel } from "./gameMap";
 import useCrewMissions from "./useCrewMissions";
+import MissionResult from "./MissionResult";
+import { FavorCards } from "./Favors";
 import useCrewPresence from "./useCrewPresence";
 
 // useState that survives a reload, kept in this phone's storage.
@@ -69,6 +74,9 @@ export default function CrewApp() {
   const [ghost, setGhost] = useStoredState("ghost", false);
   const [push, setPush] = useStoredState("push", true);
   const [availability, setAvailability] = useStoredState("availability", "Available");
+  const [proximityAlerts, setProximityAlerts] = useStoredState("proximity", true);
+  // Location sharing: null (off), "open" (while the app is open) or an end time in ms.
+  const [shareUntil, setShareUntil] = useStoredState("shareUntil", null);
   const [mapTarget, setMapTarget] = useState(null);
   // The spot "Meet up here" on the map hands to the new-mission form.
   const [meetSpot, setMeetSpot] = useState(null);
@@ -107,6 +115,25 @@ export default function CrewApp() {
   // The sample favor stays with sample Karim until favors come from the server.
   const favorScore = Math.min(100, crew[1].relationship + (favorCompleted ? 5 : 0));
   const present = useCrewPresence(userId, roster?.[0]?.crew_id, availability);
+  const bonds = useCrewBonds(userId);
+  const sharing = signedIn && !ghost && (shareUntil === "open" || (shareUntil ?? 0) > Date.now());
+  // A timed share switches itself off.
+  useEffect(() => {
+    if (typeof shareUntil !== "number") return;
+    const timer = setTimeout(() => setShareUntil(null), Math.max(0, shareUntil - Date.now()));
+    return () => clearTimeout(timer);
+  }, [shareUntil, setShareUntil]);
+  const where = useCrewLocations(userId, sharing);
+  // Crew photos: signed links by user id, and by nickname for every Portrait.
+  const [photos, setPhotos] = useState({});
+  const crewId = roster?.[0]?.crew_id;
+  const loadPhotos = useCallback(() => {
+    if (crewId) crewPhotos(crewId).then(setPhotos);
+  }, [crewId]);
+  useEffect(loadPhotos, [loadPhotos]);
+  const photosByName = Object.fromEntries(
+    (roster ?? []).filter(({ id }) => photos[id]).map(({ id, name }) => [name, photos[id]]),
+  );
   // Real members have no location, XP or relationship data yet, so those read as empty.
   const members = roster
     ? roster.map((profile, index) => ({
@@ -117,9 +144,20 @@ export default function CrewApp() {
         // Online members show the availability they picked in Settings.
         status: present[profile.id] ?? (profile.is_admin ? "Crew admin" : "Crew member"),
         online: profile.id in present,
-        distance: index === 0 ? "Your location" : "Location not shared yet",
+        distance:
+          index === 0
+            ? sharing
+              ? "Sharing your location"
+              : "Not sharing your location"
+            : where.crew[profile.id]
+              ? where.me
+                ? `${distanceLabel(metresBetween(where.me, where.crew[profile.id]))} away`
+                : "Sharing their location"
+              : "Location not shared",
+        coordinates: where.crew[profile.id] ?? null,
         xp: 0,
-        relationship: null,
+        // Your shared score with each friend; none with yourself.
+        relationship: index === 0 ? null : bonds.scoreWith(profile.id),
       }))
     : crew.map((person) => {
         if (person.id === 0 && accountName) return { ...person, name: accountName };
@@ -129,6 +167,140 @@ export default function CrewApp() {
   const selected = members[selectedId] ?? members[0];
   // Signed in: the crew's shared missions from Supabase. Signed out: the local demo.
   const live = useCrewMissions(userId, roster);
+  // Loaders while the crew and its missions load after sign-in.
+  const rosterLoading = signedIn && !roster;
+  const missionsLoading = signedIn && !live.loaded;
+  // Friends sharing their location, as blips on the maps.
+  const crewBlips = members
+    .filter(({ coordinates }) => coordinates)
+    .map(({ name, coordinates }) => ({ label: name[0].toUpperCase(), coordinates }));
+
+  // Proximity alerts: a friend coming within 150 m. They count as gone again past 300 m.
+  const nearby = useRef(new Set());
+  const proximityKey = where.me ? where.me.join() + JSON.stringify(where.crew) : "";
+  useEffect(() => {
+    if (!where.me) {
+      nearby.current.clear();
+      return;
+    }
+    for (const member of members) {
+      if (!member.coordinates) continue;
+      const metres = metresBetween(where.me, member.coordinates);
+      if (metres > 300) nearby.current.delete(member.userId);
+      if (metres > 150 || nearby.current.has(member.userId)) continue;
+      nearby.current.add(member.userId);
+      if (proximityAlerts)
+        notify(`CREW MEMBER IN RANGE · ${member.name} is ${distanceLabel(metres)} away`);
+    }
+    // Runs when a position changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proximityKey]);
+  const nameOf = (id) => roster?.find((profile) => profile.id === id)?.name ?? "Someone";
+
+  // At the pin: within 150 m of a mission whose check-in is open, you're checked in.
+  const autoChecked = useRef(new Set());
+  useEffect(() => {
+    if (!where.me) return;
+    const here = live.missions.find(
+      ({ id, waypoint, flow }) =>
+        waypoint &&
+        flow.state === "active" &&
+        flow.checkInOpen &&
+        !flow.checkedIn &&
+        !autoChecked.current.has(id) &&
+        metresBetween(where.me, waypoint) <= 150,
+    );
+    if (!here) return;
+    autoChecked.current.add(here.id);
+    live.checkIn(here.id).then((error) => {
+      if (!error) notify(`CHECKED IN AUTOMATICALLY · You're at ${here.location}`, "star");
+    });
+    // Runs when your position or the missions change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [where.me?.join(), live.missions.length]);
+
+  // No-show warning: within an hour of a mission you accepted and haven't checked
+  // in to, once per mission. A no-show costs −2 with everyone who comes.
+  const warned = useRef(new Set());
+  useEffect(() => {
+    if (!signedIn) return;
+    function check() {
+      const soon = live.missions.find(
+        ({ id, status, flow, row }) =>
+          status === "accepted" &&
+          flow.state === "active" &&
+          !flow.checkedIn &&
+          !warned.current.has(id) &&
+          new Date(row.starts_at) - Date.now() < 3600000,
+      );
+      if (!soon) return;
+      warned.current.add(soon.id);
+      notify(`MISSION STARTS SOON · ${soon.title} · Check in or change your answer`);
+      systemAlert(
+        "Mission starts soon",
+        `${soon.title}: check in, or change your answer to avoid a no-show.`,
+      );
+    }
+    check();
+    const timer = setInterval(check, 60000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn, live.missions.map(({ id, status }) => id + status).join()]);
+
+  // Mission Passed / Failed, full screen, for everyone who was there, when the
+  // crew's votes settle a mission. Missions settled before this load don't show.
+  const [result, setResult] = useState(null);
+  const lastStates = useRef(null);
+  const outcomeKey = live.outcomes.map(({ id, state }) => id + state).join();
+  useEffect(() => {
+    if (!signedIn) {
+      lastStates.current = null;
+      return;
+    }
+    if (!outcomeKey) return;
+    const before = lastStates.current;
+    lastStates.current = new Map(live.outcomes.map(({ id, state }) => [id, state]));
+    if (!before) return;
+    const settled = live.outcomes.find(
+      ({ id, state, mine }) =>
+        mine && before.get(id) === "confirming" && (state === "passed" || state === "failed"),
+    );
+    if (settled) setResult({ kind: settled.state, title: settled.title, missionId: settled.id });
+    // Runs when a mission's state changes, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outcomeKey, signedIn]);
+  // XP and hearts arrive just after the state changes, so they're read live.
+  const shownResult = result && {
+    ...result,
+    xp: live.myXpOn(result.missionId),
+    hearts: bonds
+      .fromMission(result.missionId)
+      .map(({ otherId, amount }) => ({ name: nameOf(otherId), amount })),
+  };
+
+  // A favor confirmed for you or by you: the RELATIONSHIP INCREASED pop-up.
+  const seenBonds = useRef(null);
+  const bondKey = bonds.events.map(({ id }) => id).join();
+  useEffect(() => {
+    if (!signedIn) {
+      seenBonds.current = null;
+      return;
+    }
+    const fresh = bonds.events.filter(({ id }) => !seenBonds.current?.has(id));
+    const firstLoad = seenBonds.current === null;
+    seenBonds.current = new Set(bonds.events.map(({ id }) => id));
+    if (firstLoad) return;
+    const favor = fresh.find(
+      ({ reason, user_a, user_b }) =>
+        reason === "favor" && (user_a === userId || user_b === userId),
+    );
+    if (!favor) return;
+    const other = favor.user_a === userId ? favor.user_b : favor.user_a;
+    notify(`RELATIONSHIP INCREASED · ${nameOf(other)} +${favor.amount}`, "heart");
+    setHeartPops((count) => count + 1);
+    // Runs when new relationship points arrive.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bondKey, signedIn]);
 
   // Mission alerts: a mission someone else posts shows a toast, and a phone
   // notification when the app is in the background. Missions already there on
@@ -159,6 +331,24 @@ export default function CrewApp() {
   const crewXp = signedIn ? live.crewXp : 3450;
   const rank = signedIn ? crewRank(crewXp) : { level: 4, name: "Day Ones", xp: 3450, next: 5000 };
   const playerXp = (person) => (signedIn ? live.xpOf(person.userId) : person.xp);
+  // LEVEL UP and CREW RANK UP pop-ups when XP crosses a threshold after the app opened.
+  const myLevel = signedIn ? playerLevel(live.xpOf(userId)).level : 0;
+  const reached = useRef(null);
+  useEffect(() => {
+    if (!signedIn || !live.loaded) {
+      reached.current = null;
+      return;
+    }
+    const before = reached.current;
+    reached.current = { level: myLevel, rank: rank.level };
+    // The first numbers after loading are a starting point, not a level-up.
+    if (!before) return;
+    if (rank.level > before.rank)
+      notify(`CREW RANK UP · Rank ${rank.level} · ${rank.name}`, "passed");
+    else if (myLevel > before.level) notify(`LEVEL UP · Level ${myLevel}`, "passed");
+    // Runs when your level or the crew's rank changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myLevel, rank.level, signedIn, live.loaded]);
   // The radar points at the next mission that has a map pin.
   const missionTarget = shownMissions.find(({ waypoint }) => waypoint)?.waypoint;
 
@@ -224,6 +414,13 @@ export default function CrewApp() {
         ...previous,
       ]);
     }
+  }
+
+  // Favors: mark done, drop, or confirm one done for you (+5 relationship).
+  async function favorAction(kind, favor) {
+    if (await bonds[kind](favor.id)) return notify("NOT SAVED · Check your connection");
+    if (kind === "complete") notify("FAVOR DONE · Waiting for them to confirm", "star");
+    if (kind === "cancel") notify("FAVOR DROPPED");
   }
 
   // Shared missions: check in, end, confirm or dispute, cancel (docs/game-rules.md).
@@ -346,24 +543,37 @@ export default function CrewApp() {
   }
 
   return (
-    <>
+    <PhotoContext.Provider value={signedIn ? photosByName : {}}>
       <AppShell
         tab={tab}
         onTabChange={switchTab}
         onNotifications={() => setModal("notifications")}
         onProfile={() => openProfile(members[0])}
         profileName={members[0].name}
-        rank={rank}
+        rank={missionsLoading ? null : rank}
         minimap={
           tab === "crew" || tab === "map" ? null : (
-            <HudMinimap ghost={ghost} demo={!signedIn} target={missionTarget} />
+            <HudMinimap ghost={ghost} demo={!signedIn} target={missionTarget} blips={crewBlips} />
           )
         }
       >
         {tab === "crew" && <InstallPrompt />}
         {tab === "crew" && (
           <CrewDashboard
+            rosterLoading={rosterLoading}
+            missionsLoading={missionsLoading}
+            blips={crewBlips}
             members={members}
+            favorCards={
+              signedIn && (
+                <FavorCards
+                  favors={bonds.favors}
+                  userId={userId}
+                  members={members}
+                  onAct={favorAction}
+                />
+              )
+            }
             favorCompleted={favorCompleted}
             mission={shownMissions[0]}
             showSamples={!signedIn}
@@ -402,10 +612,12 @@ export default function CrewApp() {
             onFlow={missionFlow}
             onOpenWaypoint={openMissionWaypoint}
             onReplay={replayMission}
+            loading={missionsLoading}
           />
         )}
         {tab === "map" && (
           <MapScreen
+            blips={crewBlips}
             ghost={ghost}
             onGhostChange={setGhost}
             waypoint={mapTarget?.coordinates}
@@ -413,7 +625,7 @@ export default function CrewApp() {
             onWaypointChange={changeWaypoint}
             demo={!signedIn}
             nextMission={shownMissions.find(({ waypoint }) => waypoint)}
-            places={signedIn ? live.hotspots : undefined}
+            places={signedIn ? (missionsLoading ? null : live.hotspots) : undefined}
             onMeetUp={(spot) => {
               setMeetSpot(spot);
               setModal("create");
@@ -422,11 +634,30 @@ export default function CrewApp() {
         )}
         {tab === "radio" && <RadioScreen messages={messages} onSend={send} notify={notify} />}
         {tab === "progress" && (
-          <Progress history={shownHistory} rank={rank} crewXp={crewXp} demo={!signedIn} />
+          <Progress
+            loading={missionsLoading}
+            history={shownHistory}
+            rank={rank}
+            crewXp={crewXp}
+            demo={!signedIn}
+            crewAwards={
+              signedIn
+                ? live.awards.map((award) => ({
+                    ...award,
+                    name: award.userId ? nameOf(award.userId).toUpperCase() : null,
+                  }))
+                : null
+            }
+          />
         )}
         {tab === "settings" && (
           <SettingsScreen
             push={push}
+            proximityAlerts={proximityAlerts}
+            setProximityAlerts={setProximityAlerts}
+            shareUntil={shareUntil}
+            setShareUntil={setShareUntil}
+            shareError={where.error}
             availability={availability}
             setAvailability={setAvailability}
             demo={!signedIn}
@@ -456,6 +687,7 @@ export default function CrewApp() {
           />
         )}
       </AppShell>
+      <MissionResult result={shownResult} onClose={() => setResult(null)} />
       {toast && (
         <div key={toast.id} className="crew-toast" role="status">
           <span className="crew-toast-head">
@@ -489,8 +721,23 @@ export default function CrewApp() {
       )}
       <CrewDialogs
         modal={modal}
+        onStartFavor={() => setModal("offerFavor")}
+        onPhoto={async (file) => {
+          const error = await savePhoto(crewId, userId, file);
+          if (error) return notify("PHOTO NOT SAVED · Check your connection");
+          loadPhotos();
+          notify(file ? "PHOTO UPDATED" : "PHOTO REMOVED");
+        }}
+        onOfferFavor={async (title, details) => {
+          if (await bonds.offer(selected.userId, title, details))
+            return notify("NOT SAVED · Check your connection");
+          setModal(null);
+          setTab("crew");
+          notify(`FAVOR STARTED · ${selected.name} will appreciate this`, "star");
+        }}
         selected={{ ...selected, xp: playerXp(selected) }}
         rankName={rank.name}
+        alertsLoading={missionsLoading}
         missionAlerts={
           signedIn
             ? shownMissions
@@ -524,6 +771,6 @@ export default function CrewApp() {
         }}
         onOpenNotification={openNotification}
       />
-    </>
+    </PhotoContext.Provider>
   );
 }

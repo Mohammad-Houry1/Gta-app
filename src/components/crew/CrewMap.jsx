@@ -105,12 +105,13 @@ function BeirutMap({ ghost, demo = true }) {
 }
 
 // The HUD minimap shows the drawn map until the live tiles arrive.
-export function HudMinimap({ ghost, demo, target }) {
+export function HudMinimap({ ghost, demo, target, blips }) {
   return (
     <LiveMinimap
       ghost={ghost}
       demo={demo}
       target={target}
+      blips={blips}
       fallback={<BeirutMap ghost={ghost} demo={demo} />}
     />
   );
@@ -126,6 +127,7 @@ export default function CrewMap({
   demo = true,
   target = null,
   places,
+  blips,
 }) {
   const illustration = <BeirutMap ghost={ghost} demo={demo} />;
   if (!compact) {
@@ -138,6 +140,7 @@ export default function CrewMap({
         picker={picker}
         demo={demo}
         target={target}
+        blips={blips}
         places={places}
       />
     );
@@ -145,7 +148,14 @@ export default function CrewMap({
 
   return (
     <div className={styles.map + " " + styles.compact}>
-      <LiveMinimap ghost={ghost} demo={demo} target={target} fallback={illustration} card />
+      <LiveMinimap
+        ghost={ghost}
+        demo={demo}
+        target={target}
+        blips={blips}
+        fallback={illustration}
+        card
+      />
       <div className={styles.fade} aria-hidden="true" />
       <div className={styles.hud}>
         <span className={styles.radar}>{ghost ? "Ghost Mode" : "Crew Radar"}</span>

@@ -5,6 +5,7 @@ import CrewMap from "./CrewMap";
 import MissionCard from "./MissionCard";
 import { Portrait, SectionTitle } from "./CrewUI";
 import { relationshipTier } from "./data";
+import { MissionSkeleton, RosterSkeleton } from "./Skeletons";
 import styles from "./CrewDashboard.module.css";
 
 // Real members carry `online` from presence; sample ones count as online unless working.
@@ -92,6 +93,10 @@ export default function CrewDashboard({
   onFavor,
   onProfile,
   onLink,
+  favorCards,
+  blips,
+  rosterLoading,
+  missionsLoading,
 }) {
   return (
     <>
@@ -112,8 +117,13 @@ export default function CrewDashboard({
               onOpenMap={onMap}
               demo={showSamples}
               target={mission?.waypoint}
+              blips={blips}
             />
-            {mission ? (
+            {missionsLoading ? (
+              <div className={styles.mission}>
+                <MissionSkeleton />
+              </div>
+            ) : mission ? (
               <div className={styles.mission}>
                 <MissionCard
                   mission={mission}
@@ -135,6 +145,7 @@ export default function CrewDashboard({
               "+♥ … will appreciate this", then the task line. */}
           {/* Sample favor, Crew Link and streak show only in the signed-out demo
               until favors, locations and stats come from the server. */}
+          {favorCards}
           {showSamples && (
             <Button variant="ghost" className="appreciation" onClick={onFavor}>
               <span className="appreciation-head">
@@ -152,7 +163,11 @@ export default function CrewDashboard({
           )}
         </div>
         <div className={styles.column}>
-          <CrewRoster members={members} onProfile={onProfile} />
+          {rosterLoading ? (
+            <RosterSkeleton />
+          ) : (
+            <CrewRoster members={members} onProfile={onProfile} />
+          )}
           {showSamples && (
             <>
               <CrewLink linked={linked} onLink={onLink} profileName={members[0].name} />

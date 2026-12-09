@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { playerLevel } from "../components/crew/data";
 import CrewApp from "../components/crew/CrewApp";
 
 vi.mock("../components/crew/LiveCrewMap", () => ({
@@ -57,15 +58,35 @@ const missionRows = vi.hoisted(() => [
     mission_checkins: [{ user_id: "u2", checked_in_at: new Date().toISOString() }],
   },
 ]);
-// Just enough of the Supabase client for the missions hook.
-const from = vi.hoisted(() => () => ({
-  select: () => ({
-    neq: () => ({ order: async () => ({ data: missionRows }) }),
-    // The XP ledger is read without filters.
-    then: (resolve) => resolve({ data: [] }),
-  }),
-  upsert,
+// Rami did Hamoudi a favor and says it's done; one earlier favor gave the pair +5.
+const tableRows = vi.hoisted(() => ({
+  favors: [
+    {
+      id: "f1",
+      created_by: "u2",
+      for_user: "u1",
+      title: "Bring the charger",
+      details: "",
+      state: "done",
+    },
+  ],
+  relationship_events: [
+    { id: 1, user_a: "u1", user_b: "u2", amount: 5, reason: "favor", mission_id: null },
+  ],
 }));
+// Just enough of the Supabase client for the missions, favors and ledgers.
+const from = vi.hoisted(() => (table) => {
+  const data = table === "missions" ? missionRows : (tableRows[table] ?? []);
+  return {
+    select: () => ({
+      neq: () => ({ order: async () => ({ data }) }),
+      // The ledgers are read without filters.
+      then: (resolve) => resolve({ data }),
+    }),
+    upsert,
+    delete: () => ({ eq: async () => ({ error: null }) }),
+  };
+});
 const realtime = vi.hoisted(() => ({
   channel: () => ({
     on() {
@@ -266,6 +287,11 @@ describe("Crew Link", () => {
       ),
     );
 
+    // Rami's favor: you confirm it, and your score with Rami is 55.
+    fireEvent.click(screen.getByRole("button", { name: "CONFIRM · +5" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("confirm_favor", { p_favor: "f1" }));
+    expect(screen.getByText("Rami says it's done")).toBeInTheDocument();
+
     // A mission that already started: Rami is there, so you check in.
     fireEvent.click(screen.getByRole("button", { name: "Missions", exact: true }));
     const started = within(
@@ -274,6 +300,9 @@ describe("Crew Link", () => {
     expect(started.getByText("Here: Rami")).toBeInTheDocument();
     fireEvent.click(started.getByRole("button", { name: "I'M HERE" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("check_in", { p_mission: "m2" }));
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(screen.getByRole("heading", { name: "No passed missions yet" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
 
     // Map tab: no sample spots for a real crew, and Meet up here opens a mission.
     fireEvent.click(screen.getByRole("button", { name: "Map", exact: true }));
@@ -289,7 +318,19 @@ describe("Crew Link", () => {
       screen.getByText("Passed missions show here with the XP they earned."),
     ).toBeInTheDocument();
     expect(screen.queryByText("342 km")).not.toBeInTheDocument();
+    // Rami checked in an hour after the Corniche walk started.
+    expect(screen.getByRole("heading", { name: "ALWAYS LATE" }).parentElement).toHaveTextContent(
+      "RAMI",
+    );
     expect(screen.queryByRole("button", { name: "Radio", exact: true })).not.toBeInTheDocument();
+
+    // Rami's profile: your real score together, and a favor to start.
+    fireEvent.click(screen.getByRole("button", { name: "Crew", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /Rami/ }));
+    expect(screen.getByRole("progressbar", { name: "Relationship" })).toHaveValue(55);
+    expect(screen.getByText("LEVEL 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Do Rami a favor" }));
+    expect(screen.getByRole("heading", { name: "A favor for Rami" })).toBeInTheDocument();
   });
 
   it("applies the relationship reward once", () => {
@@ -317,5 +358,12 @@ describe("Crew Link", () => {
     await waitFor(() =>
       expect(screen.queryByRole("region", { name: "Add to Home Screen" })).not.toBeInTheDocument(),
     );
+  });
+
+  it("levels players up at 500 × n more XP each level", () => {
+    expect(playerLevel(0)).toEqual({ level: 1, xp: 0, next: 500 });
+    expect(playerLevel(499).level).toBe(1);
+    expect(playerLevel(500)).toEqual({ level: 2, xp: 0, next: 1000 });
+    expect(playerLevel(22500).level).toBe(10);
   });
 });

@@ -194,6 +194,12 @@ h3 {
 .friend-row:last-child {
   border: 0;
 }
+.portrait-photo {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
 .portrait-wrap {
   position: relative;
 }

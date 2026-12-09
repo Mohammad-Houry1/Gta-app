@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Bell, Settings, Shield } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Portrait } from "./CrewUI";
+import { Bar } from "./Skeletons";
 import styles from "./AppShell.module.css";
 
 const tabs = [
@@ -84,7 +85,8 @@ export default function AppShell({
         <div className={styles.screen}>
           <div className={styles.heading}>
             <h1>{title}</h1>
-            {tab === "crew" && (
+            {tab === "crew" && !rank && <Bar width={150} height={22} />}
+            {tab === "crew" && rank && (
               // HUD meter like the game's health bar: icon disc, flat bar in two
               // outlined halves.
               <div className={styles.rank}>

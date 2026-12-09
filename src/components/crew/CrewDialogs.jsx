@@ -1,13 +1,27 @@
+import { useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Check, ChevronRight, Coffee, Link2, Send, Target, Trophy, Users, X } from "lucide-react";
+import {
+  Camera,
+  Check,
+  ChevronRight,
+  Coffee,
+  Link2,
+  Send,
+  Target,
+  Trophy,
+  Users,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import CrewAccount from "./CrewAccount";
 import CrewInvite from "./CrewInvite";
 import MissionForm from "./MissionForm";
 import MeetUp from "./MeetUp";
 import { RelationshipChange, RelationshipHeart } from "./CrewSymbols";
-import { relationshipTier } from "./data";
+import { relationshipTier, playerLevel } from "./data";
 import { Portrait } from "./CrewUI";
+import { FavorForm } from "./Favors";
+import { ListSkeleton } from "./Skeletons";
 
 const titles = {
   profile: "Crew profile",
@@ -15,6 +29,7 @@ const titles = {
   invite: "Invite a friend",
   notifications: "Notifications",
   favor: "Optional objective",
+  offerFavor: "Optional objective",
   auth: "Crew account",
 };
 
@@ -23,6 +38,7 @@ export default function CrewDialogs({
   selected,
   rankName,
   missionAlerts,
+  alertsLoading,
   meetSpot,
   notify,
   onClose,
@@ -37,7 +53,11 @@ export default function CrewDialogs({
   favorCompleted,
   onCompleteFavor,
   onOpenNotification,
+  onStartFavor,
+  onOfferFavor,
+  onPhoto,
 }) {
+  const photoInput = useRef(null);
   return (
     <Dialog.Root
       open={Boolean(modal)}
@@ -79,16 +99,38 @@ export default function CrewDialogs({
               )}
               <div className="profile-facts">
                 <span>
-                  PLAYER XP<strong>{selected.xp.toLocaleString()}</strong>
+                  LEVEL {playerLevel(selected.xp).level}
+                  <strong>{selected.xp.toLocaleString()} XP</strong>
                 </span>
                 <span>
                   CREW RANK<strong>{rankName.toUpperCase()}</strong>
                 </span>
               </div>
               {selected.id === 0 ? (
-                <Button variant="outline" onClick={onOpenAccount}>
-                  {accountName ? "Switch account" : "Sign in or register"}
-                </Button>
+                <>
+                  {signedIn && (
+                    <>
+                      <input
+                        ref={photoInput}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        aria-label="Choose a photo"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.target.value = "";
+                          if (file) onPhoto(file);
+                        }}
+                      />
+                      <Button variant="outline" onClick={() => photoInput.current.click()}>
+                        <Camera size={17} aria-hidden="true" /> Change photo
+                      </Button>
+                    </>
+                  )}
+                  <Button variant="outline" onClick={onOpenAccount}>
+                    {accountName ? "Switch account" : "Sign in or register"}
+                  </Button>
+                </>
               ) : (
                 <>
                   <MeetUp
@@ -100,6 +142,11 @@ export default function CrewDialogs({
                       onClose();
                     }}
                   />
+                  {signedIn && (
+                    <Button variant="outline" onClick={onStartFavor}>
+                      <Coffee size={17} aria-hidden="true" /> Do {selected.name} a favor
+                    </Button>
+                  )}
                   <h3>QUICK TRANSMISSION</h3>
                   <div className="quick-actions compact">
                     {["I'm outside.", "On my way.", "Where are you?"].map((t) => (
@@ -126,7 +173,8 @@ export default function CrewDialogs({
           {modal === "notifications" && (
             <>
               <h2>Notifications</h2>
-              {missionAlerts?.length === 0 && (
+              {alertsLoading && <ListSkeleton label="Loading notifications" />}
+              {!alertsLoading && missionAlerts?.length === 0 && (
                 <p>Nothing new. Missions you haven't answered show here.</p>
               )}
               {(
@@ -156,6 +204,7 @@ export default function CrewDialogs({
               ))}
             </>
           )}
+          {modal === "offerFavor" && <FavorForm friend={selected} onOffer={onOfferFavor} />}
           {modal === "favor" && (
             <>
               <div className="modal-symbol">

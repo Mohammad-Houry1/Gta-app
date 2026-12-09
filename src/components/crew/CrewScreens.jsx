@@ -17,9 +17,11 @@ import {
   Target,
   Zap,
   LogOut,
+  Trophy,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import CrewMap from "./CrewMap";
+import { ListSkeleton, MissionSkeleton, StatsSkeleton } from "./Skeletons";
 import { crewHotspots } from "./data";
 import MissionCard from "./MissionCard";
 import { Picker, Portrait, SectionTitle, Toggle } from "./CrewUI";
@@ -36,6 +38,7 @@ export function Missions({
   onFlow,
   onOpenWaypoint,
   onReplay,
+  loading,
 }) {
   return (
     <>
@@ -56,7 +59,23 @@ export function Missions({
           <Plus size={16} /> NEW MISSION
         </Button>
       </div>
-      <div className="mission-grid">
+      {loading && <MissionSkeleton cards={2} />}
+      {!loading && filter === "Active" && missions.length === 0 && (
+        <div className="empty-mission">
+          <CheckCircle2 aria-hidden="true" />
+          <h3>No active missions</h3>
+          <p>Plan something and the crew gets the invite.</p>
+          <Button onClick={onCreate}>Create a mission</Button>
+        </div>
+      )}
+      {!loading && filter === "History" && history.length === 0 && (
+        <div className="empty-mission">
+          <CheckCircle2 aria-hidden="true" />
+          <h3>No passed missions yet</h3>
+          <p>Missions the crew confirms show here with the XP they earned.</p>
+        </div>
+      )}
+      <div className="mission-grid" hidden={loading}>
         {filter === "Active"
           ? missions.map((m) => (
               <MissionCard
@@ -104,9 +123,11 @@ export function MapScreen({
   nextMission,
   places,
   onMeetUp,
+  blips,
 }) {
   // The card shows your pin, else the next mission, else the crew's top spot.
-  const top = (places ?? crewHotspots)[0];
+  // null places means the crew's hotspots are still loading.
+  const top = (places === undefined ? crewHotspots : (places ?? []))[0];
   const spot = waypoint
     ? {
         coordinates: waypoint,
@@ -144,6 +165,7 @@ export function MapScreen({
         demo={demo}
         target={nextMission?.waypoint}
         places={places}
+        blips={blips}
       />
       <div className={styles.mapDestination}>
         <div>
@@ -260,7 +282,17 @@ const hoursLabel = (minutes) => `${Math.round((minutes / 60) * 10) / 10}`;
 
 // Signed in, every number comes from the crew's passed missions; signed out,
 // the demo's sample numbers (`demo`).
-export function Progress({ history, rank, crewXp, demo }) {
+export function Progress({ history, rank, crewXp, demo, crewAwards, loading }) {
+  if (loading)
+    return (
+      <>
+        <StatsSkeleton />
+        <div className="section-title history-heading">
+          <h2>RECENT MISSIONS</h2>
+        </div>
+        <ListSkeleton label="Loading missions" />
+      </>
+    );
   const minutes = history.map(({ mission }) => mission?.flow?.report?.minutes ?? 0);
   const longest = Math.max(0, ...minutes);
   const streak = demo ? 0 : streakDays(history);
@@ -323,6 +355,24 @@ export function Progress({ history, rank, crewXp, demo }) {
           </div>
         ))}
       </div>
+      {crewAwards && (
+        <>
+          <div className="section-title history-heading">
+            <h2>CREW AWARDS</h2>
+            <span>Last 30 days</span>
+          </div>
+          <div className="achievement-grid">
+            {crewAwards.map(({ title, detail, name }) => (
+              <div className="achievement" key={title} data-locked={!name || undefined}>
+                <Trophy size={30} />
+                <h2>{title}</h2>
+                <p>{detail}</p>
+                <span>{name ?? "NOBODY YET"}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       <div className="section-title history-heading">
         <h2>RECENT MISSIONS</h2>
       </div>
@@ -345,11 +395,26 @@ export function Progress({ history, rank, crewXp, demo }) {
 
 const settingDescriptions = {
   "Mission notifications": "Get a heads-up when the crew posts or changes a mission.",
+  "Crew proximity alerts": "Tells you when a friend sharing their location is within 150 m.",
+  "Share my location":
+    "Your crew sees you on their map while the app is open. Ghost mode stops it.",
   "Menu sounds": "Plays clicks and cues as you move through the app.",
   "Ghost mode": "Turns GPS off and hides your position, even on your own map.",
   "Share location with": "Only your crew will ever see where you are.",
   Availability: "What the crew sees next to your name while you have the app open.",
 };
+// Location sharing: off, for a while, or whenever the app is open.
+const shareOptions = ["Off", "1 hour", "Until midnight", "While the app is open"];
+function shareEnd(label) {
+  if (label === "1 hour") return Date.now() + 3600000;
+  if (label === "Until midnight") return new Date().setHours(24, 0, 0, 0);
+  return label === "Off" ? null : "open";
+}
+function shareLabel(until) {
+  if (until === "open") return shareOptions[3];
+  if (!until || until < Date.now()) return "Off";
+  return until - Date.now() <= 3600000 ? "1 hour" : "Until midnight";
+}
 const availabilities = ["Available", "Busy", "Sleeping", "Working", "Driving"];
 
 // One settings row. The selected row gets the white highlight and shows its
@@ -382,6 +447,11 @@ function OnOff({ label, checked, onChange }) {
 export function SettingsScreen({
   push,
   onPushChange,
+  proximityAlerts,
+  setProximityAlerts,
+  shareUntil,
+  setShareUntil,
+  shareError,
   availability,
   setAvailability,
   demo,
@@ -401,6 +471,7 @@ export function SettingsScreen({
         <SectionTitle title="Notifications & Audio" />
         {[
           ["Mission notifications", push, onPushChange],
+          ...(demo ? [] : [["Crew proximity alerts", proximityAlerts, setProximityAlerts]]),
           ["Menu sounds", sound, setSound],
         ].map(([label, value, setter]) => (
           <SettingRow key={label} {...row(label)}>
@@ -423,6 +494,17 @@ export function SettingsScreen({
             Crew only <LockKeyhole size={13} />
           </strong>
         </SettingRow>
+        {!demo && (
+          <SettingRow {...row("Share my location")}>
+            <Picker
+              label="Share my location"
+              options={shareOptions}
+              value={shareLabel(shareUntil)}
+              onChange={(label) => setShareUntil(shareEnd(label))}
+            />
+          </SettingRow>
+        )}
+        {shareError && <p role="alert">{shareError}</p>}
         <SettingRow {...row("Availability")}>
           <Picker
             label="Availability"
@@ -448,7 +530,9 @@ export function SettingsScreen({
             ? "GPS is off and your position is hidden."
             : demo
               ? "Your pin appears alongside the crew on the demo map."
-              : "Your location only shows on your own map for now. Sharing it with the crew comes later."}
+              : shareUntil
+                ? "Your crew sees you on their map while you share your location."
+                : "Your location only shows on your own map. Share it in Location & Privacy."}
         </p>
       </div>
     </div>
