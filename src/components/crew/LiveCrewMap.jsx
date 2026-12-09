@@ -57,9 +57,12 @@ export default function LiveCrewMap({ ghost, fallback, waypoint, onWaypointChang
         style,
         center: initialWaypoint.current ?? beirut,
         zoom: 15.3,
-        pitch: 35,
+        // The game's pause map is top-down and always north-up.
+        maxPitch: 0,
+        dragRotate: false,
         attributionControl: false,
       });
+      map.touchZoomRotate.disableRotation();
       map.addControl(new library.AttributionControl({ compact: true }), "bottom-right");
       map.on("dragstart", () => {
         follow.current = false;

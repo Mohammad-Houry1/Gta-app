@@ -1,5 +1,5 @@
 /* Shape and marks from 4K gameplay: rounded frame with a thin light rim,
-   black N badge on the edge, black disc with a white arrow for you. */
+   black N badge on the edge, white disc with a dark arrow for you. */
 .frame {
   position: relative;
   display: block;
@@ -15,7 +15,7 @@
   isolation: isolate;
   border: 1.5px solid rgb(255 255 255 / 0.6);
   border-radius: 12px;
-  background: #dfe2e6;
+  background: #888688;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
 }
 
@@ -51,21 +51,21 @@
   inset: 50% auto auto 50%;
   display: grid;
   place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
+  inline-size: 16px;
+  block-size: 16px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: #121318;
+  background: var(--star-lit);
   box-shadow:
-    0 0 0 1.5px #fff,
-    0 1px 4px rgb(0 0 0 / 0.5);
+    0 0 0 1px rgb(18 19 24 / 0.55),
+    0 1px 4px rgb(0 0 0 / 0.45);
 }
 
 .player::after {
   content: "";
-  inline-size: 8px;
-  block-size: 9px;
-  background: #fff;
+  inline-size: 7px;
+  block-size: 8px;
+  background: var(--symbol-outline);
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
 
@@ -97,7 +97,7 @@
   position: absolute;
   z-index: 2;
   inset: auto 6px 3px auto;
-  color: rgb(18 19 24 / 0.6);
+  color: rgb(255 255 255 / 0.6);
   font: 400 7px/1 var(--font-sans);
 }
 
@@ -106,7 +106,7 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: #5d6473;
+  color: rgb(255 255 255 / 0.8);
   font: 600 0.75rem/1 var(--font-display);
   text-transform: uppercase;
 }

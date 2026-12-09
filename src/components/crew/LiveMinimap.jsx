@@ -33,7 +33,7 @@ export default function LiveMinimap({ ghost = false, fallback = null, card = fal
     let cancelled = false;
     (async () => {
       const library = await loadRenderer();
-      const style = await loadGameStyle({ labels: false });
+      const style = await loadGameStyle({ labels: false, minimap: true });
       if (cancelled) return;
       map = new library.Map({
         container: canvas.current,
@@ -45,7 +45,7 @@ export default function LiveMinimap({ ghost = false, fallback = null, card = fal
         attributionControl: false,
       });
       map.once("load", () => {
-        addCrewLayers(map, { route: demoRoute, scale: 0.75 });
+        addCrewLayers(map, { route: demoRoute, minimap: true });
         addCrewBlips(map, library.Marker);
         new library.Marker({ element: markerElement("pin") })
           .setLngLat(demoMeetupWaypoint)

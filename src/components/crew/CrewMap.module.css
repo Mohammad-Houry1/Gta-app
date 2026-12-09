@@ -130,14 +130,15 @@
   place-items: center;
   width: 25px;
   height: 25px;
-  background: var(--symbol-outline);
+  background: var(--star-lit);
 }
 
+/* White disc, dark arrow: the player blip from gameplay. */
 .positionMarker::after {
   content: "";
   width: 12px;
   height: 12px;
-  background: var(--star-lit);
+  background: var(--symbol-outline);
   clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
 }
 

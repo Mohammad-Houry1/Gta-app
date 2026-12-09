@@ -199,7 +199,7 @@
 }
 
 .star {
-  fill: rgb(17 19 34 / 0.3);
+  fill: rgb(17 19 34 / 0.25);
   stroke: none;
   stroke-linejoin: round;
 }
@@ -213,7 +213,7 @@
 
 /* Hollow: crime reported, suspect unknown. */
 [data-mode="hollow"] [data-active="true"] .star {
-  fill: rgb(17 19 34 / 0.3);
+  fill: rgb(17 19 34 / 0.25);
   stroke: #f8f8fb;
   stroke-width: 1.7;
   paint-order: normal;
@@ -235,7 +235,7 @@
 
 @keyframes star-flash {
   50% {
-    fill: rgb(17 19 34 / 0.3);
+    fill: rgb(17 19 34 / 0.25);
     stroke: transparent;
   }
 }

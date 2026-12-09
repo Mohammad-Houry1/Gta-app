@@ -68,75 +68,112 @@ function hotspotData() {
   };
 }
 
-// Palette sampled from the game's pause map: near-white ground, bright cyan
-// water, mint shallows and parks, white roads, pale grey 3D blocks.
+// Pause map, measured from the released game's top-down city map: one flat
+// blue-grey land, pale grey roads, steel-blue buildings, teal sea, sand beaches.
 const mapColors = {
-  land: "#eceeef",
-  blocks: "#e3e6ea",
-  building: "#d4d8df",
-  park: "#c4e5cf",
-  water: "#3aacd1",
-  road: "#ffffff",
-  casing: "#d3d7dc",
-  label: "#5d6473",
+  land: "#aab4be",
+  building: "#a0b4c8",
+  buildingEdge: "#8296b4",
+  park: "#78aa96",
+  sand: "#d2c8a0",
+  water: "#3592b0",
+  road: "#d2d2dc",
+  casing: "#b4b4be",
 };
 
-function restyleMap(original, labels) {
+// HUD minimap, sampled from gameplay: the same map seen darker, lavender 3D blocks.
+const minimapColors = {
+  land: "#888688",
+  building: "#7f8192",
+  park: "#607e6b",
+  sand: "#a8987a",
+  water: "#3f64a3",
+  road: "#a39b9c",
+  casing: "#a39b9c",
+};
+
+function restyleMap(original, { labels, minimap }) {
+  const colors = minimap ? minimapColors : mapColors;
   const layers = [];
   for (const layer of original.layers) {
     if (/poi|transit|aeroway|housenumber|boundary|building/.test(layer.id)) continue;
     if (layer.type === "symbol") {
-      // The game's map is nearly bare: district names only, none on the minimap.
+      // The game's map is nearly bare: white district names only, none on the minimap.
       if (labels && layer["source-layer"] === "place")
         layers.push({
           ...layer,
           paint: {
             ...layer.paint,
-            "text-color": mapColors.label,
-            "text-halo-color": mapColors.land,
-            "text-halo-width": 1.4,
+            "text-color": "#f4f6f8",
+            "text-halo-color": "rgba(68,78,92,0.5)",
+            "text-halo-width": 1.2,
           },
         });
       continue;
     }
     let color;
-    if (layer.type === "background") color = ["background-color", mapColors.land];
+    if (layer.type === "background") color = ["background-color", colors.land];
     else if (layer.type === "fill") {
-      if (/water/.test(layer.id)) color = ["fill-color", mapColors.water];
-      else if (/park|landcover/.test(layer.id)) color = ["fill-color", mapColors.park];
-      else if (/residential|landuse/.test(layer.id)) color = ["fill-color", mapColors.blocks];
+      if (/water/.test(layer.id)) color = ["fill-color", colors.water];
+      else if (/park|landcover/.test(layer.id)) color = ["fill-color", colors.park];
+      // The game's land is one flat colour, so residential blocks blend in.
+      else if (/residential|landuse/.test(layer.id)) color = ["fill-color", colors.land];
     } else if (layer.type === "line") {
-      if (/waterway/.test(layer.id)) color = ["line-color", mapColors.water];
+      if (/waterway/.test(layer.id)) color = ["line-color", colors.water];
       else if (/road|highway|bridge|tunnel/.test(layer.id))
-        color = ["line-color", /casing/.test(layer.id) ? mapColors.casing : mapColors.road];
+        color = ["line-color", /casing/.test(layer.id) ? colors.casing : colors.road];
     }
     layers.push(color ? { ...layer, paint: { ...layer.paint, [color[0]]: color[1] } } : layer);
   }
-  // Pale grey 3D blocks, drawn under the labels like the game's minimap.
-  const firstLabel = layers.findIndex(({ type }) => type === "symbol");
-  layers.splice(firstLabel === -1 ? layers.length : firstLabel, 0, {
+  // Sand beaches over the land, under the roads.
+  const firstLine = layers.findIndex(({ type }) => type === "line");
+  layers.splice(firstLine === -1 ? layers.length : firstLine, 0, {
+    id: "crew-sand",
+    type: "fill",
+    source: "openmaptiles",
+    "source-layer": "landcover",
+    filter: ["==", ["get", "class"], "sand"],
+    paint: { "fill-color": colors.sand },
+  });
+  // Buildings under the labels: flat steel blue with a darker edge on the
+  // top-down pause map, lavender 3D blocks on the tilted minimap.
+  const building = {
     id: "crew-buildings",
-    type: "fill-extrusion",
     source: "openmaptiles",
     "source-layer": "building",
     minzoom: 13,
-    paint: {
-      "fill-extrusion-color": mapColors.building,
-      "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
-      "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-      "fill-extrusion-opacity": 0.95,
-    },
-  });
+  };
+  const firstLabel = layers.findIndex(({ type }) => type === "symbol");
+  layers.splice(
+    firstLabel === -1 ? layers.length : firstLabel,
+    0,
+    minimap
+      ? {
+          ...building,
+          type: "fill-extrusion",
+          paint: {
+            "fill-extrusion-color": colors.building,
+            "fill-extrusion-height": ["coalesce", ["get", "render_height"], 6],
+            "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+            "fill-extrusion-opacity": 0.95,
+          },
+        }
+      : {
+          ...building,
+          type: "fill",
+          paint: { "fill-color": colors.building, "fill-outline-color": colors.buildingEdge },
+        },
+  );
   return { ...original, layers };
 }
 
-export async function loadGameStyle({ labels = true } = {}) {
+export async function loadGameStyle({ labels = true, minimap = false } = {}) {
   baseStyle ??= fetch(styleUrl).then((response) => {
     if (!response.ok) throw new Error("Could not load map style");
     return response.json();
   });
   try {
-    return restyleMap(await baseStyle, labels);
+    return restyleMap(await baseStyle, { labels, minimap });
   } catch (error) {
     baseStyle = undefined;
     throw error;
@@ -144,24 +181,31 @@ export async function loadGameStyle({ labels = true } = {}) {
 }
 
 // Heat zones, the pink GPS route and crew blips, shared by the map and the minimap.
-export function addCrewLayers(map, { route, heat = true, scale = 1 }) {
+export function addCrewLayers(map, { route, heat = true, minimap = false }) {
+  const scale = minimap ? 0.75 : 1;
+  const heatLevel = (cool, hot) => ["interpolate", ["linear"], ["get", "heat"], 0, cool, 1, hot];
   if (heat) {
     map.addSource("crew-heat", { type: "geojson", data: hotspotData() });
     map.addLayer({
       id: "crew-heat-fill",
       source: "crew-heat",
       type: "fill",
-      paint: {
-        // Plain red sampled from the game's minimap heat; the old crimson read pink.
-        "fill-color": "#a82420",
-        "fill-opacity": ["interpolate", ["linear"], ["get", "heat"], 0, 0.5, 1, 0.62],
-      },
+      // Minimap: the zone fills the view in solid red, as in gameplay. Pause map:
+      // a light red veil that deepens where the crew spends the most time.
+      paint: minimap
+        ? { "fill-color": "#a82420", "fill-opacity": heatLevel(0.5, 0.62) }
+        : { "fill-color": "#d85a5f", "fill-opacity": heatLevel(0.3, 0.42) },
     });
     map.addLayer({
       id: "crew-heat-line",
       source: "crew-heat",
       type: "line",
-      paint: { "line-color": "#7e1714", "line-width": 2 * scale, "line-opacity": 0.95 },
+      // The pause map rims each zone with a thin navy line.
+      paint: {
+        "line-color": minimap ? "#7e1714" : "#3d4565",
+        "line-width": 1.5,
+        "line-opacity": minimap ? 0.95 : 0.85,
+      },
     });
   }
   map.addSource("crew-route", { type: "geojson", lineMetrics: true, data: routeData(route) });
