@@ -1,0 +1,112 @@
+/* Shape and marks from 4K gameplay: rounded frame with a thin light rim,
+   black N badge on the edge, black disc with a white arrow for you. */
+.frame {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1.5px solid rgb(255 255 255 / 0.6);
+  border-radius: 12px;
+  background: #dfe2e6;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+
+/* Inside the dashboard radar card the card itself is the frame. */
+.frame[data-card="true"] .screen {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* The card's own labels sit on top, so keep N just inside the edge. */
+.frame[data-card="true"] .north {
+  translate: -50% 6px;
+}
+
+.frame[data-card="true"] .distance {
+  display: none;
+}
+
+.screen .canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.screen[data-ready="false"] .canvas {
+  visibility: hidden;
+}
+
+.player {
+  position: absolute;
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  display: grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #121318;
+  box-shadow:
+    0 0 0 1.5px #fff,
+    0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.player::after {
+  content: "";
+  inline-size: 8px;
+  block-size: 9px;
+  background: #fff;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+}
+
+.north {
+  position: absolute;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  inline-size: 17px;
+  block-size: 17px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #121318;
+  color: #fff;
+  font: 700 10px/1 var(--font-display);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+.distance {
+  position: absolute;
+  z-index: 2;
+  inset: 6px auto auto 8px;
+  color: #fff;
+  font: 600 0.75rem/1 var(--font-sans);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.75);
+}
+
+.credit {
+  position: absolute;
+  z-index: 2;
+  inset: auto 6px 3px auto;
+  color: rgb(18 19 24 / 0.6);
+  font: 400 7px/1 var(--font-sans);
+}
+
+.offline {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #5d6473;
+  font: 600 0.75rem/1 var(--font-display);
+  text-transform: uppercase;
+}

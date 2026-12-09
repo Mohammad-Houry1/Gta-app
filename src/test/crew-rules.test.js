@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { proximity, ranks } from "../components/crew/data";
+import { proximity, ranks, relationshipTier } from "../components/crew/data";
 describe("Crew rules", () => {
   it("links friends within 150 metres", () => {
     expect(proximity(149)).toBe("linked");
@@ -19,6 +19,18 @@ describe("Crew rules", () => {
       "Day Ones",
       "Ride or Die",
       "Vice City Legends",
+    ]);
+  });
+  it("changes each heart tier at its score boundary", () => {
+    expect([0, 39, 40, 69, 70, 89, 90, 100].map((score) => relationshipTier(score).id)).toEqual([
+      "strained",
+      "strained",
+      "warming",
+      "warming",
+      "in-sync",
+      "in-sync",
+      "unbreakable",
+      "unbreakable",
     ]);
   });
 });

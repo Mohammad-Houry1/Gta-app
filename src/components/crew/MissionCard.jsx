@@ -1,54 +1,77 @@
-import { Check, CheckCircle2, Clock, MapPin, Star, X } from "lucide-react";
+import { ArrowUpRight, Check, CheckCircle2, Clock, MapPin, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Portrait } from "./CrewUI";
+import { WantedStar } from "./CrewSymbols";
+import styles from "./MissionCard.module.css";
 
 function MissionStatus({ status }) {
   const label = { accepted: "You're in", delayed: "Delayed", declined: "Declined" }[status];
-  return label && <span className="mission-tag">{label}</span>;
+  return label && <span className={styles.status}>{label}</span>;
 }
 
-function Stars({ count = 3 }) {
+// Game star states: hollow = not answered yet, solid = you're in, flashing = delayed.
+const starModes = { accepted: "solid", delayed: "flashing" };
+
+function Stars({ count = 3, status }) {
+  const mode = starModes[status] ?? "hollow";
   return (
-    <span className="wanted-stars" aria-label={`${count} of 6 wanted stars`}>
+    // Keyed by mode so a state change replays the pop-in.
+    <span
+      key={mode}
+      className={styles.stars}
+      data-mode={mode}
+      role="img"
+      aria-label={`${count} of 6 wanted stars, ${mode}`}
+    >
+      {/* Like the HUD: lit stars sit on the right, unlit ones fill in on the left. */}
       {Array.from({ length: 6 }, (_, i) => (
-        <Star
-          key={i}
-          size={13}
-          className={i < count ? "star-active" : ""}
-          fill={i < count ? "currentColor" : "none"}
-        />
+        <WantedStar key={i} index={5 - i} active={i >= 6 - count} />
       ))}
     </span>
   );
 }
 
-export default function MissionCard({ mission, onAction, onComplete }) {
+export default function MissionCard({ mission, onAction, onComplete, onOpenWaypoint }) {
+  const title = mission.title.replaceAll("\n", " ");
   return (
-    <article className={`mission-card ${mission.status === "accepted" ? "mission-accepted" : ""}`}>
-      <div className="mission-card-top">
+    <article className={styles.card} data-status={mission.status}>
+      <div className={styles.header}>
         <span>
-          <i /> {mission.type}
+          <i aria-hidden="true" /> {mission.type}
         </span>
-        <Stars count={mission.stars} />
+        <Stars count={mission.stars} status={mission.status} />
       </div>
-      <div className="mission-card-content">
+      <div className={styles.content}>
         <MissionStatus status={mission.status} />
-        <h2>{mission.title.replaceAll("\n", " ")}</h2>
+        <h2>{title}</h2>
         <p>{mission.description}</p>
-        <div className="mission-details">
+        <div className={styles.details}>
           <span>
-            <Clock size={14} />
+            <Clock size={14} aria-hidden="true" />
             {mission.date}
           </span>
-          <span>
-            <MapPin size={14} />
-            {mission.location}
-          </span>
+          {mission.waypoint ? (
+            <Button
+              variant="ghost"
+              className={styles.waypoint}
+              aria-label={`Open waypoint for ${title}`}
+              onClick={() => onOpenWaypoint(mission)}
+            >
+              <MapPin size={14} aria-hidden="true" />
+              <span>{mission.location}</span>
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </Button>
+          ) : (
+            <span>
+              <MapPin size={14} aria-hidden="true" />
+              {mission.location}
+            </span>
+          )}
         </div>
-        <div className="mission-ready">
-          <div className="avatar-stack">
+        <div className={styles.ready}>
+          <div className={styles.avatars}>
             {[0, 1, 2, 3].map((i) => (
-              <Portrait key={i} person={i} className={i >= mission.ready ? "not-ready" : ""} />
+              <Portrait key={i} person={i} className={i >= mission.ready ? styles.notReady : ""} />
             ))}
           </div>
           <span>
@@ -59,7 +82,7 @@ export default function MissionCard({ mission, onAction, onComplete }) {
           </span>
         </div>
       </div>
-      <div className="mission-actions">
+      <div className={styles.actions}>
         {mission.status === "accepted" ? (
           <>
             <Button onClick={() => onComplete(mission, true)}>

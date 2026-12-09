@@ -1,30 +1,20 @@
-import {
-  CheckCircle2,
-  ChevronRight,
-  Coffee,
-  Flame,
-  Heart,
-  Link2,
-  Plus,
-  Radio,
-  Users,
-  Zap,
-} from "lucide-react";
+import { CheckCircle2, ChevronRight, Flame, Link2, Plus, Radio, Users, Zap } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { RelationshipChange, RelationshipHeart } from "./CrewSymbols";
 import CrewMap from "./CrewMap";
 import MissionCard from "./MissionCard";
 import { Portrait, SectionTitle } from "./CrewUI";
-import { crew } from "./data";
+import { relationshipTier } from "./data";
 import styles from "./CrewDashboard.module.css";
 
-function CrewRoster({ onProfile }) {
+function CrewRoster({ members, onProfile }) {
   return (
     <section className="section-block">
       <SectionTitle icon={Users} title="Crew Members">
         <span>3 / 4 online</span>
       </SectionTitle>
       <div className="friends-list">
-        {crew.map((person) => (
+        {members.map((person) => (
           <Button
             key={person.id}
             variant="ghost"
@@ -32,7 +22,7 @@ function CrewRoster({ onProfile }) {
             onClick={() => onProfile(person)}
           >
             <span className="portrait-wrap">
-              <Portrait person={person.id} />
+              <Portrait person={person.id} name={person.name} />
               <i className={person.id === 3 ? "status-away" : "status-online"} />
             </span>
             <span className="friend-info">
@@ -46,8 +36,11 @@ function CrewRoster({ onProfile }) {
             {person.id === 0 ? (
               <ChevronRight size={16} aria-hidden="true" />
             ) : (
-              <span className="relationship-mini">
-                <Heart size={14} fill="currentColor" aria-hidden="true" />
+              <span
+                className="relationship-mini"
+                title={relationshipTier(person.relationship).label}
+              >
+                <RelationshipHeart size={20} score={person.relationship} />
                 <span>{person.relationship}%</span>
               </span>
             )}
@@ -58,14 +51,14 @@ function CrewRoster({ onProfile }) {
   );
 }
 
-function CrewLink({ linked, onLink }) {
+function CrewLink({ linked, onLink, profileName }) {
   return (
     <section className={`link-panel ${linked ? "is-linked" : ""}`}>
       <SectionTitle icon={Link2} title="Crew Link">
         <span className="signal-label">{linked ? "In range" : "Weak signal"}</span>
       </SectionTitle>
       <div className="link-portraits">
-        <Portrait person={0} />
+        <Portrait person={0} name={profileName} />
         <span className="energy-line">
           <Zap size={18} aria-hidden="true" />
         </span>
@@ -80,6 +73,8 @@ function CrewLink({ linked, onLink }) {
 }
 
 export default function CrewDashboard({
+  members,
+  favorCompleted,
   mission,
   ghost,
   linked,
@@ -87,6 +82,7 @@ export default function CrewDashboard({
   onCreate,
   onMissionAction,
   onComplete,
+  onOpenWaypoint,
   onMap,
   onFavor,
   onProfile,
@@ -108,7 +104,12 @@ export default function CrewDashboard({
             <CrewMap compact ghost={ghost} onOpenMap={onMap} />
             {mission ? (
               <div className={styles.mission}>
-                <MissionCard mission={mission} onAction={onMissionAction} onComplete={onComplete} />
+                <MissionCard
+                  mission={mission}
+                  onAction={onMissionAction}
+                  onComplete={onComplete}
+                  onOpenWaypoint={onOpenWaypoint}
+                />
               </div>
             ) : (
               <div className={`${styles.mission} empty-mission`}>
@@ -118,23 +119,25 @@ export default function CrewDashboard({
               </div>
             )}
           </section>
+          {/* Laid out like the game's objective card: portrait + title, then
+              "+♥ … will appreciate this", then the task line. */}
           <Button variant="ghost" className="appreciation" onClick={onFavor}>
-            <span className="appreciation-icon">
-              <Coffee size={21} aria-hidden="true" />
-            </span>
-            <span className="appreciation-copy">
+            <span className="appreciation-head">
+              <Portrait person={1} className="appreciation-portrait" />
               <strong>Pick up his usual order</strong>
-              <span>
-                <Heart size={12} fill="currentColor" aria-hidden="true" /> Karim will appreciate
-                this
-              </span>
             </span>
-            <ChevronRight size={17} aria-hidden="true" />
+            <span className="appreciation-reward">
+              <RelationshipChange size={19} />
+              {favorCompleted ? "Favor completed" : "Karim will appreciate this"}
+            </span>
+            <span className="appreciation-detail">
+              Bring him his favorite iced coffee before meeting the crew.
+            </span>
           </Button>
         </div>
         <div className={styles.column}>
-          <CrewRoster onProfile={onProfile} />
-          <CrewLink linked={linked} onLink={onLink} />
+          <CrewRoster members={members} onProfile={onProfile} />
+          <CrewLink linked={linked} onLink={onLink} profileName={members[0].name} />
           <div className="daily-stat">
             <Flame size={22} aria-hidden="true" />
             <div>

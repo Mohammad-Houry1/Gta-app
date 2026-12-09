@@ -32,5 +32,5 @@ use the editor.
 ## Crew prototype architecture
 - Author feature screens and data in React JavaScript under `src/components/crew`. Use the Vite React entry point and CSS modules for component-level styles.
 - Keep demo actions in memory and label account and invitation previews.
-- Home-screen support uses a manifest and app icons. Keep notifications and location simulated in this frontend phase.
+- Home-screen support uses a manifest and app icons. The map can use foreground GPS with permission. Crew locations, sharing, and notifications stay simulated in this frontend phase.
 - Centralize crew palette and original art references in global CSS; all app interactions use the shared Button component.

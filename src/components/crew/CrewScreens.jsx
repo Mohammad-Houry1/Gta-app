@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Bell,
   CheckCircle2,
+  ChevronRight,
   Clock,
   Coffee,
   Flame,
@@ -20,7 +21,8 @@ import {
 import { Button } from "@/components/ui/Button";
 import CrewMap from "./CrewMap";
 import MissionCard from "./MissionCard";
-import { Portrait, SectionTitle, Toggle } from "./CrewUI";
+import { Picker, Portrait, SectionTitle, Toggle } from "./CrewUI";
+import styles from "./CrewScreens.module.css";
 
 export function Missions({
   filter,
@@ -30,6 +32,7 @@ export function Missions({
   history,
   onMissionAction,
   onComplete,
+  onOpenWaypoint,
   onReplay,
 }) {
   return (
@@ -59,6 +62,7 @@ export function Missions({
                 mission={m}
                 onAction={onMissionAction}
                 onComplete={onComplete}
+                onOpenWaypoint={onOpenWaypoint}
               />
             ))
           : history.map((m, i) => (
@@ -84,25 +88,33 @@ export function Missions({
   );
 }
 
-export function MapScreen({ ghost, onGhostChange, notify }) {
+export function MapScreen({
+  ghost,
+  onGhostChange,
+  waypoint,
+  waypointLabel,
+  onWaypointChange,
+  notify,
+}) {
+  const destination = waypoint ? waypointLabel || "Dropped waypoint" : "Furn Beaino";
   return (
     <>
       <div className="view-toolbar">
         <span className="eyebrow">
-          <i className="live-dot" /> 3 CREW MEMBERS ON RADAR
+          <i className="live-dot" /> BEIRUT RADAR
         </span>
         <div className="setting-inline">
           <Ghost size={17} /> Ghost mode
           <Toggle checked={ghost} onChange={onGhostChange} label="Ghost mode" />
         </div>
       </div>
-      <CrewMap ghost={ghost} onWaypoint={() => notify("WAYPOINT SHARED · Furn Beaino")} />
-      <div className="map-bottom">
+      <CrewMap ghost={ghost} waypoint={waypoint} onWaypointChange={onWaypointChange} />
+      <div className={styles.mapDestination}>
         <div>
-          <h2>THE USUAL SPOT</h2>
-          <p>Furn Beaino · Hamra, Beirut</p>
+          <h2>{waypointLabel || (waypoint ? "Selected waypoint" : "The usual spot")}</h2>
+          <p>{waypoint ? "Waypoint · This device" : "Furn Beaino · Hamra, Beirut"}</p>
         </div>
-        <Button onClick={() => notify("MEET UP INVITATION SENT · All crew members")}>
+        <Button onClick={() => notify(`MEET UP INVITE PREVIEW · ${destination}`)}>
           <Navigation size={17} /> MEET UP HERE
         </Button>
       </div>
@@ -242,6 +254,45 @@ export function Progress({ history }) {
   );
 }
 
+const settingDescriptions = {
+  "Mission notifications": "Get a heads-up when the crew posts or changes a mission.",
+  "Crew proximity alerts": "Tells you when a crew member is close by.",
+  "Menu sounds": "Plays clicks and cues as you move through the app.",
+  "Ghost mode": "Hides your pin from the crew until you turn it off.",
+  "Share location with": "Only your crew can ever see where you are.",
+  "Sharing duration": "How long your location stays shared before it stops on its own.",
+  Availability: "What the crew sees next to your name.",
+};
+const durations = ["This session", "1 hour", "Until midnight"];
+const availabilities = ["Available", "Busy", "Sleeping", "Working", "Driving"];
+
+// One settings row. The selected row gets the white highlight and shows its
+// description underneath, like the game's settings preview text.
+function SettingRow({ label, active, onActivate, children }) {
+  return (
+    <div
+      className="setting-row"
+      data-active={active}
+      onPointerEnter={onActivate}
+      onFocus={onActivate}
+      onClick={onActivate}
+    >
+      <span>{label}</span>
+      <span className="setting-control">{children}</span>
+      {active && <p className="setting-description">{settingDescriptions[label]}</p>}
+    </div>
+  );
+}
+
+function OnOff({ label, checked, onChange }) {
+  return (
+    <>
+      <span className="setting-state">{checked ? "On" : "Off"}</span>
+      <Toggle checked={checked} onChange={onChange} label={label} />
+    </>
+  );
+}
+
 export function SettingsScreen({
   push,
   setPush,
@@ -251,11 +302,16 @@ export function SettingsScreen({
   setSound,
   ghost,
   setGhost,
-  onLeave,
+  accountName,
+  onAccount,
   onAlertPreview,
 }) {
+  const [active, setActive] = useState("Mission notifications");
+  const [duration, setDuration] = useState(durations[0]);
+  const [availability, setAvailability] = useState(availabilities[0]);
+  const row = (label) => ({ label, active: active === label, onActivate: () => setActive(label) });
   return (
-    <div className="settings-layout">
+    <div className={`settings-layout ${styles.settings}`}>
       <section>
         <SectionTitle title="Notifications & Audio" />
         {[
@@ -263,10 +319,9 @@ export function SettingsScreen({
           ["Crew proximity alerts", proximityAlerts, setProximityAlerts],
           ["Menu sounds", sound, setSound],
         ].map(([label, value, setter]) => (
-          <div className="setting-row" key={label}>
-            <span>{label}</span>
-            <Toggle checked={value} onChange={setter} label={label} />
-          </div>
+          <SettingRow key={label} {...row(label)}>
+            <OnOff label={label} checked={value} onChange={setter} />
+          </SettingRow>
         ))}
         <div className="setting-row">
           <Button variant="ghost" disabled={!push} onClick={onAlertPreview}>
@@ -276,37 +331,38 @@ export function SettingsScreen({
         <div className="section-title history-heading">
           <h2>LOCATION & PRIVACY</h2>
         </div>
-        <div className="setting-row">
-          <span>Ghost mode</span>
-          <Toggle checked={ghost} onChange={setGhost} label="Ghost mode" />
-        </div>
-        <div className="setting-row">
-          <span>Share location with</span>
+        <SettingRow {...row("Ghost mode")}>
+          <OnOff label="Ghost mode" checked={ghost} onChange={setGhost} />
+        </SettingRow>
+        <SettingRow {...row("Share location with")}>
           <strong>
             Crew only <LockKeyhole size={13} />
           </strong>
+        </SettingRow>
+        <SettingRow {...row("Sharing duration")}>
+          <Picker
+            label="Sharing duration"
+            options={durations}
+            value={duration}
+            onChange={setDuration}
+          />
+        </SettingRow>
+        <SettingRow {...row("Availability")}>
+          <Picker
+            label="Availability"
+            options={availabilities}
+            value={availability}
+            onChange={setAvailability}
+          />
+        </SettingRow>
+        <div className="history-heading">
+          <SectionTitle title="Account preview" />
+          {accountName && <p>Demo profile · {accountName}</p>}
+          <Button variant="outline" onClick={onAccount}>
+            {accountName && <LogOut size={17} aria-hidden="true" />}
+            {accountName ? "Sign out" : "Sign in or register"}
+          </Button>
         </div>
-        <div className="setting-row">
-          <span>Location sharing duration</span>
-          <select aria-label="Location sharing duration">
-            <option>This session</option>
-            <option>1 hour</option>
-            <option>Until midnight</option>
-          </select>
-        </div>
-        <div className="setting-row">
-          <span>Availability</span>
-          <select aria-label="Availability">
-            <option>Available</option>
-            <option>Busy</option>
-            <option>Sleeping</option>
-            <option>Working</option>
-            <option>Driving</option>
-          </select>
-        </div>
-        <Button className="settings-signout" variant="ghost" onClick={onLeave}>
-          <LogOut size={17} /> LEAVE SESSION
-        </Button>
       </section>
       <div className="privacy-panel">
         {ghost ? <Ghost size={32} aria-hidden="true" /> : <Shield size={32} aria-hidden="true" />}

@@ -4,11 +4,17 @@
   overflow: hidden;
   block-size: clamp(290px, 54dvh, 500px);
   background: var(--map-water);
-  border: 1px solid var(--border);
+  border: 1px solid var(--map-rim);
+  border-radius: 20px;
 }
 
 .compact {
-  block-size: clamp(214px, 31dvh, 286px);
+  block-size: clamp(206px, 28dvh, 268px);
+}
+
+.pickerMap {
+  block-size: clamp(202px, 30dvh, 280px);
+  border-radius: 10px;
 }
 
 .world {
@@ -17,8 +23,6 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  transform: scale(var(--map-scale));
-  transition: transform 260ms ease;
 }
 
 .water {
@@ -63,12 +67,78 @@
 
 .routeOutline {
   stroke: var(--background);
-  stroke-opacity: 0.55;
-  stroke-width: 10;
+  stroke-opacity: 0.28;
+  stroke-width: 9px;
 }
 .route {
-  stroke: var(--primary);
   stroke-width: 6;
+}
+
+.map .liveCanvas,
+.fade {
+  position: absolute;
+  inset: 0;
+}
+
+.liveCanvas[data-ready="false"] {
+  visibility: hidden;
+}
+
+.liveCanvas {
+  isolation: isolate;
+}
+
+.fade {
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 58%, var(--map-fade));
+  box-shadow: inset 0 0 16px var(--map-rim);
+}
+
+.liveCanvas :global(.maplibregl-ctrl-bottom-right) {
+  z-index: 2;
+}
+
+.pinMarker,
+.positionMarker {
+  border: 2px solid var(--symbol-outline);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--map-rim);
+}
+
+/* Friendly blips are blue in the game. */
+.blip {
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #3f8fe0;
+  color: #fff;
+  font: 700 11px/1 var(--font-display);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+}
+
+.pinMarker {
+  width: 16px;
+  height: 16px;
+  background: var(--primary);
+}
+
+.positionMarker {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  background: var(--symbol-outline);
+}
+
+.positionMarker::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  background: var(--star-lit);
+  clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
 }
 
 .place {
@@ -130,13 +200,11 @@
 
 .radar,
 .mapLink,
-.compass,
-.controls button,
-.waypointButton {
+.controls button {
   background: var(--surface);
   color: var(--foreground);
   border: 1px solid var(--border);
-  border-radius: 0;
+  border-radius: 6px;
 }
 
 .radar,
@@ -154,17 +222,6 @@
   min-height: 29px;
 }
 
-.compass {
-  position: absolute;
-  inset: 50px auto auto 8px;
-  display: grid;
-  place-items: center;
-  width: 23px;
-  height: 23px;
-  border-radius: 50%;
-  font: 700 0.875rem/1 var(--font-display);
-}
-
 .controls {
   position: absolute;
   inset: 50px 8px auto auto;
@@ -176,28 +233,69 @@
   opacity: 0.64;
 }
 
-.waypointButton {
-  position: absolute;
-  inset: auto 8px 8px;
-  justify-content: flex-start;
-  gap: 9px;
-  min-height: 47px;
-  padding: 6px 10px;
-  text-align: start;
+.controls button {
+  inline-size: 44px;
+  min-block-size: 44px;
+  border-radius: 8px;
 }
 
-.waypointButton svg,
-.waypointButton strong {
-  color: var(--primary);
+.liveActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 10px;
 }
 
-.waypointButton strong {
-  margin-inline-start: auto;
-}
-
-.waypointButton small {
-  display: block;
-  margin-block-start: 3px;
+.liveStatus {
+  margin-block-start: 6px;
   color: var(--muted-foreground);
-  font: 400 0.6875rem/1 var(--font-sans);
+  font-size: 0.75rem;
+}
+
+.hotspots {
+  margin-block-start: 14px;
+}
+
+.hotspots h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+  font: 700 1rem/1.2 var(--font-display);
+  text-transform: uppercase;
+}
+
+.hotspots h3 span {
+  color: var(--muted-foreground);
+  font: 400 0.6875rem/1.2 var(--font-sans);
+  text-transform: none;
+}
+
+.hotspots ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hotspots li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 40px;
+  border-block-end: 1px solid var(--border);
+  font-size: 0.8125rem;
+}
+
+.hotspots li i {
+  inline-size: 12px;
+  block-size: 12px;
+  border: 2px solid #ff3b45;
+  background: rgb(232 50 60 / calc(0.15 + var(--heat) * 0.6));
+}
+
+.hotspots li strong {
+  margin-inline-start: auto;
+  color: #ff6b73;
+  font-family: var(--font-display);
 }

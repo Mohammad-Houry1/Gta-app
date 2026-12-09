@@ -18,6 +18,7 @@ export default [
       "react-refresh/only-export-components": "error",
     },
   },
+  { files: ["public/sw.js"], languageOptions: { globals: globals.serviceworker } },
   {
     files: ["src/**/*.jsx"],
     rules: {

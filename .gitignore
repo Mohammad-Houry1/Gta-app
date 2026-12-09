@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-native
 .output
 .vinxi
 .tanstack/**
@@ -30,3 +31,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Side-by-side game reference shots: never commit game imagery
+docs/comparison/

@@ -1,8 +1,8 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { crew } from "./data";
 
-export function Portrait({ person = 0, className = "" }) {
-  const name = crew[person].name;
+export function Portrait({ person = 0, name = crew[person].name, className = "" }) {
   return (
     <span className={`portrait portrait-${person} ${className}`} aria-hidden="true">
       {name[0]}
@@ -34,5 +34,25 @@ export function Toggle({ checked, onChange, label }) {
     >
       <span />
     </Button>
+  );
+}
+
+// Game-style option cycler: "Value  1 / 3  ‹ ›".
+export function Picker({ label, options, value, onChange }) {
+  const index = options.indexOf(value);
+  const step = (by) => onChange(options[(index + by + options.length) % options.length]);
+  return (
+    <span className="crew-picker" role="group" aria-label={label}>
+      <span aria-live="polite">{value}</span>
+      <span className="crew-picker-count">
+        {index + 1} / {options.length}
+      </span>
+      <Button variant="ghost" size="icon" aria-label={`Previous ${label}`} onClick={() => step(-1)}>
+        <ChevronLeft size={18} aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" size="icon" aria-label={`Next ${label}`} onClick={() => step(1)}>
+        <ChevronRight size={18} aria-hidden="true" />
+      </Button>
+    </span>
   );
 }

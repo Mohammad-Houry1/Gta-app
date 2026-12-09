@@ -1,0 +1,125 @@
+/* Colors sampled from the meet-up reference screenshot. */
+.meetUp {
+  --tile-border: #3e4051;
+  --tile-selected: #fff;
+  --mood-bg: #fefcdf;
+  --chip-meet: #adfffd;
+  --chip-check: #92eff2;
+  display: grid;
+  gap: 18px;
+  padding: 22px 14px 30px;
+  margin-block: 8px 18px;
+  background: radial-gradient(120% 90% at 30% 20%, #4a3436, #1b1416 75%);
+  border-radius: 4px;
+}
+
+.actions {
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 4px;
+  color: #fff;
+  font: 700 1.75rem/1 var(--font-display);
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 6px oklch(0 0 0 / 0.5);
+  border: 0;
+  background: transparent;
+}
+
+.chipMeet,
+.chipCheck {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.chipMeet {
+  color: var(--chip-meet);
+}
+
+.chipCheck {
+  color: #fff;
+  background: var(--chip-check);
+  box-shadow: 0 0 0 3px oklch(1 0 0 / 0.85) inset;
+}
+
+.pairRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.pair {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: min(100%, 300px);
+}
+
+.tile {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 1.05;
+  border: 2px solid var(--tile-border);
+  background: #2a2023;
+}
+
+.tile[data-selected="true"] {
+  border-width: 3px;
+  border-color: var(--tile-selected);
+  z-index: 1;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: oklch(1 0 0 / 0.9);
+  font: 700 4rem/1 var(--font-display);
+  background: linear-gradient(160deg, var(--portrait-color, var(--accent)), #2a2023);
+}
+
+.tile figcaption {
+  position: absolute;
+  inset-inline: 0;
+  top: 6px;
+  color: #fff;
+  font: 600 0.8125rem/1 var(--font-display);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.mood {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  translate: -50% 0;
+  color: #3b2a1f;
+  background: var(--mood-bg);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.5);
+}
+
+.heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  translate: -50% -50%;
+  display: grid;
+}

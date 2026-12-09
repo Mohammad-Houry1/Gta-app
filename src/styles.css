@@ -2,37 +2,66 @@
   color-scheme: dark;
   --font-sans: "Poppins", system-ui, sans-serif;
   --font-display: "Barlow Condensed", "Arial Narrow", Impact, sans-serif;
+  --tab-bar-size: 56px;
 
-  --background: oklch(0.17 0.035 274);
-  --foreground: oklch(0.98 0.008 270);
-  --muted-foreground: oklch(0.8 0.027 275);
-  --card: oklch(0.27 0.049 275);
-  --popover: oklch(0.27 0.052 278);
-  --muted: oklch(0.31 0.045 276);
-  --accent: oklch(0.36 0.066 284);
-  --border: oklch(0.77 0.042 279 / 0.28);
-  --surface: oklch(0.226 0.047 278 / 0.95);
-  --shell-chrome: oklch(0.215 0.04 275);
-  --primary: oklch(0.746 0.179 349);
+  --background: oklch(0.16 0.018 310);
+  --foreground: oklch(0.97 0.012 62);
+  --muted-foreground: oklch(0.78 0.025 312);
+  --card: oklch(0.255 0.031 311);
+  --popover: oklch(0.265 0.043 310);
+  --muted: oklch(0.305 0.035 309);
+  --accent: oklch(0.363 0.064 321);
+  --border: oklch(0.78 0.025 323 / 0.32);
+  --surface: oklch(0.21 0.029 308 / 0.96);
+  --shell-chrome: oklch(0.185 0.024 309);
+  --primary: oklch(0.743 0.165 346);
   --primary-foreground: oklch(0.19 0.04 290);
   --success: oklch(0.88 0.094 181);
   --highlight: oklch(0.88 0.096 83);
   --destructive: oklch(0.76 0.159 24);
   --focus: oklch(0.88 0.105 350);
   --shadow-panel: 0 7px 24px oklch(0.12 0.026 306 / 0.32);
-  --gradient-menu: linear-gradient(155deg, oklch(0.31 0.065 301), var(--card) 72%);
-  --gradient-mission: linear-gradient(116deg, oklch(0.24 0.044 286), oklch(0.28 0.068 262));
-  --shell-background: oklch(0.237 0.043 275);
-  --gradient-settings: linear-gradient(155deg, oklch(0.34 0.085 315), var(--shell-background) 74%);
-  --map-water: oklch(0.57 0.103 226);
-  --map-land: oklch(0.77 0.026 265);
-  --map-blocks: oklch(0.69 0.028 265);
-  --map-streets: oklch(0.86 0.018 258);
-  --map-coast: oklch(0.86 0.077 85);
-  --map-shallows: oklch(0.71 0.104 221);
-  --map-park: oklch(0.68 0.082 148);
+  --gradient-menu: linear-gradient(155deg, oklch(0.31 0.063 324), var(--card) 72%);
+  --gradient-mission: linear-gradient(116deg, oklch(0.238 0.042 314), oklch(0.27 0.052 276));
+  --shell-background: oklch(0.221 0.029 312);
+  /* Sampled from reference screenshots: settings menu, objective card, minimap route. */
+  --settings-top: #8c4885;
+  --settings-mid: #633969;
+  --settings-low: #42284d;
+  --settings-palm: #3f254a;
+  --settings-row-hl: #f7f7f7;
+  --settings-toggle-on: #f3c6ef;
+  --objective-top: #252434;
+  --objective-low: #081736;
+  --objective-edge: #eb3d85;
+  --route-pink: #f078b5;
+  --gradient-settings:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 160'%3E%3Cg fill='%233f254a' opacity='.85'%3E%3Cpath d='M118 160c2-30 6-58 14-84l3 1c-7 26-11 54-12 83z'/%3E%3Cpath d='M134 76c-14-10-34-10-48 2 16-5 31-4 46 2-19 0-34 7-44 20 14-9 30-14 46-16-13 8-21 21-23 36 8-13 19-24 25-36 6 12 13 26 14 42 4-17 0-31-8-42 14 4 27 13 36 26-4-17-17-28-32-32 15-3 31 0 44 8-11-13-28-17-44-14 12-8 26-10 40-6-15-8-31-6-44 2 2-10 10-18 20-22-13 0-23 8-26 18-3-12-13-20-26-22 9 6 15 15 17 24z'/%3E%3Cpath d='M58 160c1-22 4-42 10-60l3 1c-5 18-8 38-9 59z'/%3E%3Cpath d='M69 100c-10-8-25-8-35 1 12-3 23-3 34 2-14 0-25 5-32 15 10-7 22-11 34-12-10 6-16 16-17 27 6-10 14-18 18-27 5 9 10 19 11 31 3-13 0-23-6-31 11 3 20 10 27 19-3-12-13-20-24-23 11-3 23 0 33 6-8-10-21-13-33-11 9-6 19-8 30-5-11-6-23-4-33 2 2-8 8-13 15-16-10 0-17 6-19 13-2-9-10-15-19-16 7 4 11 11 12 18z'/%3E%3C/g%3E%3C/svg%3E")
+      right -40px bottom 70px / 420px auto no-repeat,
+    linear-gradient(165deg, var(--settings-top), var(--settings-mid) 45%, var(--settings-low));
+  --map-water: oklch(0.603 0.035 261);
+  --map-land: oklch(0.734 0.016 73);
+  --map-blocks: oklch(0.62 0.026 261);
+  --map-streets: oklch(0.815 0.017 67);
+  --map-coast: oklch(0.78 0.032 76);
+  --map-shallows: oklch(0.67 0.032 251);
+  --map-park: oklch(0.62 0.032 132);
   --map-ink: oklch(0.28 0.07 265);
   --map-foam: oklch(0.91 0.045 220);
+  --map-rim: oklch(0.95 0.017 73 / 0.44);
+  --map-fade: oklch(0.2 0.03 308 / 0.64);
+  --heart-light: oklch(0.94 0.061 340);
+  --heart-pink-light: oklch(0.85 0.137 347);
+  --heart-pink: oklch(0.74 0.168 348);
+  --heart-lavender-muted: oklch(0.72 0.068 303);
+  --heart-violet-muted: oklch(0.57 0.071 300);
+  --heart-lavender: oklch(0.87 0.105 308);
+  --heart-violet: oklch(0.71 0.125 308);
+  --heart-coral-light: oklch(0.88 0.122 63);
+  --heart-coral: oklch(0.72 0.177 29);
+  --symbol-outline: oklch(0.14 0.017 306);
+  --star-idle: oklch(0.69 0.019 315);
+  --star-lit: oklch(0.98 0.018 89);
 }
 
 *,
@@ -149,54 +178,6 @@ h3 {
   color: var(--foreground);
   text-transform: uppercase;
   padding-inline: 4px;
-}
-.mission-card-top i {
-  height: 4px;
-  width: 4px;
-  background: var(--primary);
-  transform: rotate(45deg);
-}
-.wanted-stars {
-  display: flex;
-  gap: 3px;
-  color: var(--muted-foreground);
-}
-.wanted-stars .star-active {
-  color: var(--highlight);
-}
-.mission-details svg {
-  color: var(--primary);
-  width: 12px;
-}
-.avatar-stack {
-  display: flex;
-  padding-right: 6px;
-}
-.avatar-stack .portrait {
-  width: 27px;
-  height: 29px;
-  margin-right: -6px;
-  border: 2px solid var(--card);
-  border-radius: 50%;
-}
-.avatar-stack .not-ready {
-  filter: grayscale(1);
-  opacity: 0.4;
-}
-.mission-ready strong {
-  color: var(--foreground);
-}
-.mission-actions button svg {
-  width: 13px;
-}
-.mission-accepted {
-  border-top-color: var(--success);
-}
-.mission-accepted .mission-tag {
-  color: var(--success);
-}
-.mission-accepted .mission-actions {
-  grid-template-columns: 1fr 1fr;
 }
 .friend-row:last-child {
   border: 0;
@@ -316,12 +297,6 @@ h3 {
   font-family: var(--font-display);
   font-size: 16px;
 }
-.appreciation-icon svg:last-child {
-  position: absolute;
-  bottom: 4px;
-  right: 0;
-  color: var(--primary);
-}
 .segmented {
   display: flex;
   border-bottom: 1px solid var(--border);
@@ -370,25 +345,6 @@ h3 {
   gap: 9px;
   align-items: center;
   font-size: 10px;
-}
-.map-bottom {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 22px 0;
-}
-.map-bottom h2 {
-  font-size: 25px;
-}
-.map-bottom p {
-  color: var(--muted-foreground);
-  font-size: 10px;
-  margin-top: 4px;
-}
-.map-bottom button {
-  font-family: var(--font-display);
-  font-weight: 700;
 }
 .radio-layout {
   display: grid;
@@ -542,9 +498,6 @@ h3 {
 }
 .history-heading {
   margin-top: 35px;
-}
-.setting-row select option {
-  background: var(--card);
 }
 .settings-signout {
   margin-top: 30px;
@@ -757,38 +710,6 @@ progress::-moz-progress-bar {
   margin-left: auto;
   color: var(--highlight);
 }
-.crew-toast > svg {
-  color: var(--primary);
-  flex-shrink: 0;
-}
-.result-screen h2 > span {
-  color: var(--highlight);
-}
-.result-screen.failed h2 > span {
-  color: var(--destructive);
-}
-.result-screen.accepted h2 > span {
-  color: var(--success);
-}
-.result-screen p {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  max-width: 380px;
-  line-height: 1.8;
-}
-.result-screen > button {
-  margin-top: 40px;
-  font-family: var(--font-display);
-  font-weight: 600;
-}
-.result-lines {
-  position: absolute;
-  top: 28%;
-  width: 100%;
-  height: 40%;
-  border-block: 1px solid var(--border);
-  pointer-events: none;
-}
 .empty-mission > svg {
   color: var(--success);
 }
@@ -825,43 +746,6 @@ progress::-moz-progress-bar {
   50% {
     opacity: 0.55;
   }
-}
-.mission-card-top > span {
-  font-size: 8px;
-  color: var(--primary);
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font: 500 0.75rem/1 var(--font-display);
-  letter-spacing: 0.04em;
-}
-.mission-card-content {
-  padding: 12px 14px 14px;
-}
-.mission-tag {
-  color: var(--highlight);
-  letter-spacing: 1px;
-  display: block;
-  margin-bottom: 7px;
-  font-size: 0.6875rem;
-  text-transform: uppercase;
-}
-.mission-details > span {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  font-size: 0.75rem;
-}
-.mission-ready {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-}
-.mission-ready > span {
-  font-size: 7px;
-  color: var(--muted-foreground);
-  font: 500 0.75rem/1 var(--font-display);
 }
 .friend-row {
   display: flex;
@@ -941,35 +825,31 @@ progress::-moz-progress-bar {
 .is-linked .signal-label {
   color: var(--success);
 }
-.appreciation-icon {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  color: var(--primary);
-  border: 1px solid var(--border);
-}
-.appreciation-copy {
-  flex: 1;
-  min-width: 0;
-}
-.appreciation-copy strong {
-  display: block;
-  font: 600 1rem/1.15 var(--font-display);
-  text-transform: uppercase;
-}
-.appreciation-copy > span {
+.appreciation-head {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-top: 5px;
-  color: var(--muted-foreground);
-  font: 400 0.6875rem/1.2 var(--font-sans);
+  gap: 12px;
 }
-.appreciation-copy svg {
-  color: var(--primary);
+.appreciation .appreciation-portrait {
+  inline-size: 40px;
+  block-size: 40px;
+  border: 2px solid var(--objective-edge);
+  border-radius: 3px;
+}
+.appreciation-head strong {
+  color: #fff;
+  font: 700 1.5rem/1 var(--font-display);
+  text-transform: uppercase;
+}
+.appreciation-reward,
+.appreciation-detail {
+  color: #fff;
+  font: 400 0.875rem/1.3 var(--font-sans);
+}
+.appreciation-reward {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .daily-stat span {
   color: var(--muted-foreground);
@@ -995,7 +875,6 @@ progress::-moz-progress-bar {
   color: var(--primary-foreground);
 }
 .setting-inline,
-.map-bottom p,
 .history-item p,
 .chat-message small,
 .stat-item > span,
@@ -1014,13 +893,11 @@ progress::-moz-progress-bar {
 .chat-input input,
 .mission-form input,
 .mission-form textarea,
-.mission-form select,
-.setting-row select {
+.mission-form select {
   font-size: 16px;
 }
 .chat-input input:focus-visible,
-.mission-form :is(input, textarea, select):focus-visible,
-.setting-row select:focus-visible {
+.mission-form :is(input, textarea, select):focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -1063,20 +940,61 @@ progress::-moz-progress-bar {
   min-height: 52px;
   font-size: 0.8125rem;
 }
+.setting-row[data-active="true"] {
+  background: linear-gradient(90deg, var(--settings-row-hl) 55%, oklch(1 0 0 / 0.35));
+  color: var(--settings-low);
+}
+.setting-row {
+  flex-wrap: wrap;
+}
+.setting-row > span:first-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+.setting-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.setting-state {
+  min-inline-size: 24px;
+  text-align: end;
+}
+.setting-description {
+  flex-basis: 100%;
+  margin: -6px 0 10px;
+  color: inherit;
+  opacity: 0.75;
+  font-size: 0.75rem;
+}
+.crew-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+.crew-picker-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.crew-picker button {
+  inline-size: 28px;
+  min-inline-size: 28px;
+  min-block-size: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
 .setting-row strong {
   font-weight: 400;
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 0.75rem;
-}
-.setting-row select {
-  border: none;
-  background: transparent;
-  color: var(--primary);
-  font-size: 10px;
-  outline: none;
-  max-width: 60%;
 }
 .crew-toggle {
   height: 18px;
@@ -1113,10 +1031,11 @@ progress::-moz-progress-bar {
   background: transparent;
 }
 .crew-toggle.is-on::before {
-  background: var(--success);
+  background: var(--settings-toggle-on);
+  border-color: transparent;
 }
 .crew-toggle.is-on > span {
-  background: var(--primary-foreground);
+  background: var(--settings-low);
   transform: translateX(20px);
 }
 .privacy-panel {
@@ -1179,24 +1098,6 @@ progress::-moz-progress-bar {
   top: 10px;
   color: var(--foreground);
 }
-.modal-actions {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 18px;
-}
-.modal-actions button {
-  flex: 1;
-  font-family: var(--font-display);
-  font-weight: 700;
-  color: var(--foreground);
-  border: 1px solid var(--border);
-}
-.modal-actions .check-in svg {
-  color: var(--success);
-}
-.modal-actions .meet-up svg {
-  color: var(--primary);
-}
 .profile-meter > span,
 .profile-facts > span,
 .prototype-note,
@@ -1210,53 +1111,6 @@ progress::-moz-progress-bar {
   font-size: 15px;
   font-weight: 700;
   height: auto;
-}
-.crew-toast {
-  position: fixed;
-  transform: translateX(-50%);
-  z-index: 100;
-  background: var(--popover);
-  border: 1px solid var(--primary);
-  border-left: 3px solid var(--primary);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  box-shadow: var(--shadow-panel);
-  animation: panel-in 0.3s;
-  left: 50%;
-  bottom: calc(66px + env(safe-area-inset-bottom));
-  padding: 12px 14px;
-  width: max-content;
-  max-width: min(92%, 480px);
-}
-.crew-toast > span {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.9375rem;
-}
-.result-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  background: oklch(0.14 0.03 320 / 0.93);
-  backdrop-filter: blur(15px);
-  text-align: center;
-  animation: panel-in 0.3s;
-  padding: 24px;
-}
-.result-screen h2 {
-  font-weight: 700;
-  margin: 30px 0 25px;
-  font-size: clamp(2.75rem, 11vw, 6rem);
-  line-height: 1.1;
-  text-transform: uppercase;
-}
-.result-screen h2 span {
-  display: block;
 }
 
 .portrait {
@@ -1310,69 +1164,6 @@ progress::-moz-progress-bar {
   font-size: 2rem;
 }
 
-.mission-card {
-  border: 1px solid color-mix(in oklch, var(--primary), transparent 65%);
-  border-top: 2px solid var(--primary);
-  overflow: hidden;
-  box-shadow: var(--shadow-panel);
-  position: relative;
-  border-radius: 0;
-  background: var(--gradient-mission);
-}
-
-.mission-card-top {
-  padding: 0 21px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-inline: 14px;
-  min-height: 34px;
-  height: auto;
-  background: none;
-}
-
-.mission-card-content h2 {
-  font-weight: 700;
-  margin: 0 0 7px;
-  text-transform: uppercase;
-  overflow-wrap: anywhere;
-  font-size: clamp(1.75rem, 6vw, 2.125rem);
-  line-height: 1;
-}
-
-.mission-card-content p {
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  max-width: none;
-  color: var(--foreground);
-}
-
-.mission-details {
-  flex-wrap: wrap;
-  display: grid;
-  gap: 5px;
-  margin-top: 12px;
-  color: var(--muted-foreground);
-}
-
-.mission-actions {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
-  border-top: 1px solid var(--border);
-  padding: 5px 8px;
-  gap: 4px;
-  background: var(--surface);
-}
-
-.mission-actions button {
-  font-family: var(--font-display);
-  height: auto;
-  padding-inline: 4px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  border-radius: 0;
-}
-
 .mission-form label {
   display: grid;
   gap: 8px;
@@ -1391,21 +1182,22 @@ progress::-moz-progress-bar {
 }
 
 .appreciation {
-  align-items: center;
-  display: flex;
-  justify-content: flex-start;
+  display: grid;
+  justify-items: start;
+  align-content: start;
   width: 100%;
   margin-bottom: 10px;
-  padding: 9px 11px;
-  gap: 9px;
+  padding: 12px 14px 14px;
+  gap: 8px;
   min-height: 60px;
-  border: 1px solid var(--border);
-  border-left: 2px solid var(--primary);
+  height: auto;
+  border: 0;
+  border-top: 3px solid var(--objective-edge);
   text-align: left;
   white-space: normal;
-  background: var(--card);
-  border-block-end: 1px solid var(--border);
-  border-radius: 0;
+  background: linear-gradient(180deg, var(--objective-top), var(--objective-low));
+  border-radius: 4px;
+  box-shadow: 0 6px 18px oklch(0 0 0 / 0.35);
 }
 
 .friends-list {
@@ -1476,5 +1268,213 @@ progress::-moz-progress-bar {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* ── Game menu look ───────────────────────────────────────────────
+   Every screen uses the purple menu backdrop. Lists are full-width rows
+   with thin dividers, and the row under the finger gets the white fading
+   highlight, as in the game's settings. Colors come from the reference
+   screenshots (see the sampled tokens in :root). */
+:root {
+  --card: #40264b;
+  --surface: rgb(64 38 75 / 0.72);
+  --border: rgb(255 255 255 / 0.16);
+}
+
+.section-title h2 {
+  color: #fff;
+  font: 700 1.375rem/1.1 var(--font-display);
+  letter-spacing: 0.01em;
+}
+
+.friends-list {
+  border: 0;
+  background: transparent;
+}
+
+.friend-row,
+.quick-actions > button,
+.achievement {
+  border: 0;
+  border-block-end: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+:is(.friend-row, .quick-actions > button, .achievement):is(:hover, :focus-visible, :focus-within) {
+  background: linear-gradient(90deg, var(--settings-row-hl) 55%, rgb(255 255 255 / 0.35));
+  color: var(--settings-low);
+}
+
+:is(.friend-row, .quick-actions > button, .achievement):is(:hover, :focus-visible, :focus-within)
+  :is(strong, span, small, p, h2) {
+  color: inherit;
+}
+
+.quick-actions {
+  gap: 0;
+}
+
+.quick-actions > button {
+  block-size: 48px;
+  padding-inline: 12px;
+  font: 400 0.875rem/1 var(--font-sans);
+}
+
+/* Highlights become menu rows: icon, title and detail, status on the right. */
+.achievement-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.achievement {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "icon title status"
+    "icon detail status";
+  align-items: center;
+  column-gap: 14px;
+  padding: 12px;
+  text-align: start;
+}
+
+.achievement > svg {
+  grid-area: icon;
+  inline-size: 24px;
+  block-size: 24px;
+  margin: 0;
+}
+
+.achievement h2 {
+  grid-area: title;
+  font-size: 1.125rem;
+}
+
+.achievement p {
+  grid-area: detail;
+  margin: 2px 0 0;
+}
+
+.achievement > span {
+  grid-area: status;
+  margin: 0;
+}
+
+/* Pop-ups are the game's objective card: top-left, navy, pink top edge,
+   framed badge beside a big condensed title, then the detail line. */
+.crew-toast {
+  position: fixed;
+  z-index: 100;
+  inset-block-start: calc(env(safe-area-inset-top) + 58px);
+  inset-inline-start: max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 8px;
+  inline-size: min(340px, calc(100% - 24px));
+  padding: 12px 14px 14px;
+  border-block-start: 3px solid var(--objective-edge);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--objective-top), var(--objective-low));
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  animation: toast-life 3.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.crew-toast-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.crew-toast .crew-toast-badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  border: 2px solid var(--objective-edge);
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--objective-edge);
+}
+
+.crew-toast-head strong {
+  font: 700 1.375rem/1.05 var(--font-display);
+  text-transform: uppercase;
+}
+
+.crew-toast-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 0.875rem/1.3 var(--font-sans);
+}
+
+@keyframes toast-life {
+  0% {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The bond pop-up: "+♥" pops in on the right edge and floats away. */
+.heart-rise {
+  position: fixed;
+  z-index: 110;
+  inset-block-start: 44%;
+  inset-inline-end: max(16px, env(safe-area-inset-right));
+  pointer-events: none;
+  filter: drop-shadow(0 0 10px rgb(246 65 136 / 0.6));
+  animation: heart-rise 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes heart-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.4);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(0) scale(1.2);
+  }
+  24% {
+    transform: translateY(0) scale(1);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-90px) scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crew-toast,
+  .heart-rise {
+    animation-name: fade-only;
+  }
+}
+
+@keyframes fade-only {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  85% {
+    opacity: 1;
   }
 }

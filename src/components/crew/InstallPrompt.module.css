@@ -1,0 +1,51 @@
+/* Same look as the objective card: navy, pink top edge, framed badge. */
+.card {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 16px;
+  padding: 10px 6px 10px 12px;
+  border-block-start: 3px solid var(--objective-edge);
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--objective-top), var(--objective-low));
+  color: #fff;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 2px solid var(--objective-edge);
+  border-radius: 3px;
+  color: var(--objective-edge);
+}
+
+.text {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.text strong {
+  font: 700 1.125rem/1 var(--font-display);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.text span {
+  color: rgb(255 255 255 / 0.82);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.text svg {
+  vertical-align: -2px;
+}
+
+.install {
+  padding-inline: 14px;
+  text-transform: uppercase;
+}

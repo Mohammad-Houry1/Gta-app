@@ -4,18 +4,20 @@ import {
   ChevronRight,
   Coffee,
   Copy,
-  Heart,
   Link2,
   LockKeyhole,
-  MessageCircle,
   Send,
-  Shield,
   Target,
   Trophy,
   Users,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import CrewAccount from "./CrewAccount";
+import MissionForm from "./MissionForm";
+import MeetUp from "./MeetUp";
+import { RelationshipChange, RelationshipHeart } from "./CrewSymbols";
+import { demoInviteCode, relationshipTier } from "./data";
 import { Portrait } from "./CrewUI";
 
 const titles = {
@@ -24,7 +26,7 @@ const titles = {
   invite: "Invite a friend",
   notifications: "Notifications",
   favor: "Optional objective",
-  auth: "Sign in preview",
+  auth: "Private crew account preview",
 };
 
 export default function CrewDialogs({
@@ -33,7 +35,13 @@ export default function CrewDialogs({
   notify,
   onClose,
   onCreate,
+  members,
   onSignIn,
+  accountName,
+  onOpenAccount,
+  favorScore,
+  favorCompleted,
+  onCompleteFavor,
   onOpenNotification,
 }) {
   return (
@@ -55,7 +63,7 @@ export default function CrewDialogs({
           {modal === "profile" && (
             <>
               <div className="profile-heading">
-                <Portrait person={selected.id} className="profile-portrait" />
+                <Portrait person={selected.id} name={selected.name} className="profile-portrait" />
                 <div>
                   <span className="eyebrow">{selected.role}</span>
                   <h2>{selected.name}</h2>
@@ -66,9 +74,12 @@ export default function CrewDialogs({
               </div>
               <div className="profile-meter">
                 <span>
-                  <Heart size={16} /> RELATIONSHIP <strong>{selected.relationship}%</strong>
+                  <RelationshipHeart size={20} score={selected.relationship} />
+                  {relationshipTier(selected.relationship).label} (
+                  {relationshipTier(selected.relationship).level}/4){" "}
+                  <strong>{selected.relationship}%</strong>
                 </span>
-                <progress max="100" value={selected.relationship} />
+                <progress aria-label="Relationship" max="100" value={selected.relationship} />
               </div>
               <div className="profile-facts">
                 <span>
@@ -78,101 +89,39 @@ export default function CrewDialogs({
                   CREW RANK<strong>DAY ONES</strong>
                 </span>
               </div>
-              <div className="modal-actions">
-                <Button
-                  variant="ghost"
-                  className="check-in"
-                  onClick={() => notify(`CHECK IN SENT · ${selected.name}`)}
-                >
-                  <MessageCircle size={17} /> CHECK IN
+              {selected.id === 0 ? (
+                <Button variant="outline" onClick={onOpenAccount}>
+                  {accountName ? "Switch demo profile" : "Sign in or register"}
                 </Button>
-                <Button
-                  variant="ghost"
-                  className="meet-up"
-                  onClick={() => {
-                    notify(`MEET UP INVITATION SENT · ${selected.name}`);
-                    onClose();
-                  }}
-                >
-                  <Users size={16} /> MEET UP
-                </Button>
-              </div>
-              <h3>QUICK TRANSMISSION</h3>
-              <div className="quick-actions compact">
-                {["I'm outside.", "On my way.", "Where are you?"].map((t) => (
-                  <Button
-                    variant="ghost"
-                    key={t}
-                    onClick={() => notify(`SENT TO ${selected.name.toUpperCase()} · ${t}`)}
-                  >
-                    {t}
-                    <Send size={13} />
-                  </Button>
-                ))}
-              </div>
-            </>
-          )}
-          {modal === "create" && (
-            <>
-              <h2>NEW MISSION</h2>
-              <form
-                className="mission-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onCreate(new FormData(e.currentTarget));
-                }}
-              >
-                <label>
-                  MISSION TITLE
-                  <input required name="title" placeholder="Give tonight a name" maxLength={60} />
-                </label>
-                <label>
-                  THE PLAN
-                  <textarea required name="description" placeholder="What are we getting into?" />
-                </label>
-                <div className="form-grid">
-                  <label>
-                    WHEN
-                    <input required type="datetime-local" name="date" />
-                  </label>
-                  <label>
-                    MISSION TYPE
-                    <select name="type">
-                      <option>MAIN MISSION</option>
-                      <option>SIDE MISSION</option>
-                    </select>
-                  </label>
-                </div>
-                <label>
-                  MEETUP SPOT
-                  <input required name="location" placeholder="The usual spot, or somewhere new" />
-                </label>
-                <label>
-                  WANTED LEVEL
-                  <select name="stars">
-                    {[
-                      "Quick coffee",
-                      "Casual hangout",
-                      "Night out",
-                      "Spontaneous adventure",
-                      "Crazy road trip",
-                      "Absolute chaos",
-                    ].map((t, i) => (
-                      <option value={i + 1} key={t}>
-                        {"★".repeat(i + 1)} — {t}
-                      </option>
+              ) : (
+                <>
+                  <MeetUp
+                    you={members[0]}
+                    friend={selected}
+                    onCheckIn={() => notify(`CHECK IN SENT · ${selected.name}`)}
+                    onMeetUp={() => {
+                      notify(`MEET UP INVITATION SENT · ${selected.name}`);
+                      onClose();
+                    }}
+                  />
+                  <h3>QUICK TRANSMISSION</h3>
+                  <div className="quick-actions compact">
+                    {["I'm outside.", "On my way.", "Where are you?"].map((t) => (
+                      <Button
+                        variant="ghost"
+                        key={t}
+                        onClick={() => notify(`SENT TO ${selected.name.toUpperCase()} · ${t}`)}
+                      >
+                        {t}
+                        <Send size={13} />
+                      </Button>
                     ))}
-                  </select>
-                </label>
-                <span className="form-crew">
-                  INVITING <span>MOHAMAD · KARIM · SARAH · JAD</span>
-                </span>
-                <Button type="submit">
-                  <Target size={17} /> SEND MISSION INVITE
-                </Button>
-              </form>
+                  </div>
+                </>
+              )}
             </>
           )}
+          {modal === "create" && <MissionForm members={members} onCreate={onCreate} />}
           {modal === "invite" && (
             <>
               <div className="modal-symbol">
@@ -180,7 +129,7 @@ export default function CrewDialogs({
               </div>
               <h2>Invite a Friend</h2>
               <div className="invite-code">
-                DAYONES-04 <LockKeyhole size={18} />
+                {demoInviteCode} <LockKeyhole size={18} />
               </div>
               <Button
                 onClick={() => {
@@ -188,7 +137,7 @@ export default function CrewDialogs({
                     notify("COPY UNAVAILABLE");
                     return;
                   }
-                  navigator.clipboard.writeText("DAYONES-04").then(
+                  navigator.clipboard.writeText(demoInviteCode).then(
                     () => notify("CREW CODE COPIED"),
                     () => notify("COPY UNAVAILABLE"),
                   );
@@ -205,7 +154,7 @@ export default function CrewDialogs({
               {[
                 [Target, "NEW MISSION AVAILABLE", "Late Night Manoushe Run · Tonight, 11:30 PM"],
                 [Link2, "CREW MEMBER IN RANGE", "Sarah is 85 m away"],
-                [Heart, "KARIM WILL APPRECIATE THIS", "Pick up his usual order"],
+                [RelationshipHeart, "KARIM WILL APPRECIATE THIS", "Pick up his usual order"],
                 [Trophy, "AWARD UNLOCKED", "7 days strong · Keep the streak alive"],
               ].map(([Icon, title, desc], i) => (
                 <Button
@@ -238,56 +187,18 @@ export default function CrewDialogs({
                 USUAL ORDER
               </h2>
               <p className="favor-heart">
-                <Heart size={15} fill="currentColor" /> Karim will appreciate this
+                <RelationshipChange size={19} /> Karim will appreciate this
               </p>
               <p>Bring him his favorite iced coffee before meeting the crew.</p>
               <div className="favor-reward">
-                <Heart size={18} /> +5 RELATIONSHIP <span>+50 XP</span>
+                <RelationshipHeart size={18} score={favorScore} /> +5 RELATIONSHIP
               </div>
-              <Button
-                onClick={() => {
-                  notify("RELATIONSHIP INCREASED · Karim +5");
-                  onClose();
-                }}
-              >
-                {" "}
-                <Check size={17} /> FAVOR COMPLETED
+              <Button disabled={favorCompleted} onClick={onCompleteFavor}>
+                <Check size={17} /> {favorCompleted ? "FAVOR COMPLETED" : "COMPLETE FAVOR"}
               </Button>
             </>
           )}
-          {modal === "auth" && (
-            <>
-              <div className="modal-symbol">
-                <Shield size={35} />
-              </div>
-              <h2>Sign in</h2>
-              <form
-                className="mission-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onSignIn();
-                }}
-              >
-                <label>
-                  EMAIL
-                  <input type="email" required placeholder="you@example.com" />
-                </label>
-                <label>
-                  PASSWORD
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="Your private session"
-                  />
-                </label>
-                <Button type="submit">
-                  ENTER THE CREW <ChevronRight size={17} />
-                </Button>
-              </form>
-              <small className="prototype-note">Sign-in preview · No account is created</small>
-            </>
-          )}
+          {modal === "auth" && <CrewAccount onEnter={onSignIn} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

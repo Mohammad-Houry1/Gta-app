@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { ArrowUpRight, LocateFixed, MapPin, Minus, Plus } from "lucide-react";
+import { useId } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import LiveCrewMap from "./LiveCrewMap";
+import LiveMinimap from "./LiveMinimap";
 import styles from "./CrewMap.module.css";
 
 function PlayerMarker({ x, y, label, className }) {
@@ -14,16 +16,30 @@ function PlayerMarker({ x, y, label, className }) {
   );
 }
 
-function BeirutMap({ ghost, zoom }) {
+function BeirutMap({ ghost }) {
+  const routeGradient = useId();
   return (
     <svg
       viewBox="0 0 560 360"
       preserveAspectRatio="xMidYMid slice"
       className={styles.world}
-      style={{ "--map-scale": zoom }}
       role="img"
       aria-label="Illustrated Beirut map with a pink route to Furn Beaino"
     >
+      <defs>
+        <linearGradient
+          id={routeGradient}
+          gradientUnits="userSpaceOnUse"
+          x1="227"
+          y1="247"
+          x2="409"
+          y2="170"
+        >
+          <stop stopColor="var(--primary)" stopOpacity="0.22" />
+          <stop offset="0.38" stopColor="var(--primary)" stopOpacity="0.88" />
+          <stop offset="1" stopColor="var(--primary)" />
+        </linearGradient>
+      </defs>
       <rect width="560" height="360" className={styles.water} />
       <path
         d="M106 0H560V360H83L96 321 80 289 96 251 116 227 113 199 149 169 163 137 184 116 184 93 155 77 148 55 119 46 109 26Z"
@@ -54,7 +70,11 @@ function BeirutMap({ ghost, zoom }) {
         className={styles.avenues}
       />
       <path d="M227 247l13-47 39-2 35-9 20-34 50 4 25 11" className={styles.routeOutline} />
-      <path d="M227 247l13-47 39-2 35-9 20-34 50 4 25 11" className={styles.route} />
+      <path
+        d="M227 247l13-47 39-2 35-9 20-34 50 4 25 11"
+        stroke={`url(#${routeGradient})`}
+        className={styles.route}
+      />
       <text x="294" y="232" className={styles.place}>
         Hamra
       </text>
@@ -80,63 +100,42 @@ function BeirutMap({ ghost, zoom }) {
   );
 }
 
-export default function CrewMap({ compact = false, ghost = false, onOpenMap, onWaypoint }) {
-  const [zoomLevel, setZoomLevel] = useState(0);
+// The HUD minimap shows the drawn map until the live tiles arrive.
+export function HudMinimap({ ghost }) {
+  return <LiveMinimap ghost={ghost} fallback={<BeirutMap ghost={ghost} />} />;
+}
+
+export default function CrewMap({
+  compact = false,
+  ghost = false,
+  onOpenMap,
+  waypoint,
+  onWaypointChange,
+  picker = false,
+}) {
+  const illustration = <BeirutMap ghost={ghost} />;
+  if (!compact) {
+    return (
+      <LiveCrewMap
+        ghost={ghost}
+        fallback={picker ? null : illustration}
+        waypoint={waypoint}
+        onWaypointChange={onWaypointChange}
+        picker={picker}
+      />
+    );
+  }
+
   return (
-    <div className={[styles.map, compact && styles.compact].filter(Boolean).join(" ")}>
-      <BeirutMap ghost={ghost} zoom={1 + zoomLevel * 0.4} />
+    <div className={styles.map + " " + styles.compact}>
+      <LiveMinimap ghost={ghost} fallback={illustration} card />
+      <div className={styles.fade} aria-hidden="true" />
       <div className={styles.hud}>
-        <span className={styles.radar}>
-          <i className="live-dot" /> {ghost ? "Ghost Mode" : "Crew Radar"}
-        </span>
-        {compact && (
-          <Button variant="ghost" className={styles.mapLink} onClick={onOpenMap}>
-            Open map <ArrowUpRight size={15} aria-hidden="true" />
-          </Button>
-        )}
+        <span className={styles.radar}>{ghost ? "Ghost Mode" : "Crew Radar"}</span>
+        <Button variant="ghost" className={styles.mapLink} onClick={onOpenMap}>
+          Open map <ArrowUpRight size={15} aria-hidden="true" />
+        </Button>
       </div>
-      <span className={styles.compass} aria-label="North">
-        N
-      </span>
-      {!compact && (
-        <>
-          <div className={styles.controls} role="group" aria-label="Map controls">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zoom in"
-              disabled={zoomLevel === 2}
-              onClick={() => setZoomLevel((level) => Math.min(2, level + 1))}
-            >
-              <Plus size={18} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zoom out"
-              disabled={zoomLevel === 0}
-              onClick={() => setZoomLevel((level) => Math.max(0, level - 1))}
-            >
-              <Minus size={18} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Recenter map"
-              onClick={() => setZoomLevel(0)}
-            >
-              <LocateFixed size={18} />
-            </Button>
-          </div>
-          <Button className={styles.waypointButton} variant="ghost" onClick={onWaypoint}>
-            <MapPin size={17} aria-hidden="true" />
-            <span>
-              Furn Beaino <small>Shared waypoint · 4 min away</small>
-            </span>
-            <strong>0.8 km</strong>
-          </Button>
-        </>
-      )}
     </div>
   );
 }

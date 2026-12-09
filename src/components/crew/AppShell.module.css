@@ -10,10 +10,7 @@
   block-size: 100dvh;
   max-inline-size: 840px;
   margin-inline: auto;
-  background: var(--shell-background);
-}
-
-.shell[data-screen="settings"] {
+  /* The game's purple menu backdrop, palms included, on every screen. */
   background: var(--gradient-settings);
 }
 
@@ -28,13 +25,10 @@
   align-items: center;
   justify-content: space-between;
   padding-block: calc(5px + env(safe-area-inset-top)) 5px;
-  background: var(--shell-chrome);
-  border-block-end: 1px solid var(--border);
 }
 
 .wordmark,
-.headerActions,
-.rank {
+.headerActions {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -45,15 +39,13 @@
   flex: none;
 }
 
-.wordmark strong,
-.rank strong {
+.wordmark strong {
   display: block;
   font: 600 1.125rem/1.15 var(--font-display);
   text-transform: uppercase;
 }
 
-.wordmark div > span,
-.rank div > span {
+.wordmark div > span {
   display: block;
   margin-block-start: 3px;
   color: var(--muted-foreground);
@@ -79,7 +71,7 @@
 .screen {
   max-inline-size: 800px;
   margin-inline: auto;
-  padding-block: 20px 28px;
+  padding-block: clamp(14px, 4vw, 22px) 28px;
 }
 
 .heading {
@@ -92,66 +84,170 @@
 
 .heading h1 {
   margin: 0;
-  font: 700 clamp(1.875rem, 6vw, 2.375rem)/1.1 var(--font-display);
+  font: 700 clamp(1.9375rem, 6.75vw, 2.5rem)/1.05 var(--font-display);
+  letter-spacing: 0.015em;
   text-transform: uppercase;
 }
 
 .rank {
-  padding-inline-start: 10px;
-  border-inline-start: 1px solid var(--border);
+  display: grid;
+  justify-items: end;
+  gap: 5px;
 }
 
-.rank strong,
-.rank > svg {
-  color: var(--highlight);
-}
-
-.rank strong {
-  font-size: 0.9375rem;
-}
-
-.rank div > span {
+.rankLabel {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.nav {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom))
-    max(4px, env(safe-area-inset-left));
-  background: var(--shell-chrome);
-  border-block-start: 1px solid var(--border);
-}
-
-.nav button {
-  position: relative;
-  flex-direction: column;
-  gap: 5px;
-  min-block-size: 49px;
-  padding-inline: 0;
-  border-radius: 0;
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
+.rankLabel strong {
+  color: #fff;
+  font: 600 0.8125rem/1 var(--font-display);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.nav button[aria-current="page"] {
-  background: color-mix(in oklch, var(--primary), transparent 88%);
-  color: var(--primary);
+/* Tab bar modeled on the game's menu tabs: slanted panels with a thin light
+   rim, spaced condensed caps, solid white active tab with black text. */
+.tabBar {
+  --tab-fill: oklch(1 0 0 / 0.16);
+  --tab-edge: oklch(1 0 0 / 0.42);
+  --tab-active: #f7f5f6;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+  padding: 8px max(6px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
+  background: color-mix(in oklch, var(--settings-low) 78%, transparent);
+  backdrop-filter: blur(16px);
+  border-block-start: 1px solid var(--border);
 }
 
-.nav button[aria-current="page"]::before {
+.tabBar .tab {
+  position: relative;
+  isolation: isolate;
+  min-block-size: 38px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #fff;
+  font: 600 0.8125rem/1 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: transform 0.12s;
+}
+
+/* The slanted panel is a skewed layer so it can carry a real border. */
+.tabBar .tab::before {
   content: "";
   position: absolute;
-  inset-block-start: -1px;
-  inset-inline: 18%;
-  height: 2px;
-  background: var(--primary);
+  inset: 0 3px;
+  z-index: -1;
+  border: 1px solid var(--tab-edge);
+  border-radius: 3px;
+  background: var(--tab-fill);
+  transform: skewX(-14deg);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.tabBar .tab:active {
+  transform: scale(0.94);
+}
+
+.tabBar .tab[aria-current="page"] {
+  color: #000;
+}
+
+.tabBar .tab[aria-current="page"]::before {
+  border-color: var(--tab-active);
+  background: var(--tab-active);
+}
+
+.headerActions button[aria-current="page"] {
+  color: var(--primary);
 }
 
 @media (min-width: 841px) {
   .shell {
     border-inline: 1px solid var(--border);
   }
+}
+
+/* Sampled from 4K gameplay: dark disc with a pink icon, flat pink bar with
+   a dark plum outline, split into two halves. */
+.meterRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.meterIcon {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.5px solid #23232b;
+  border-radius: 50%;
+  background: rgb(26 24 30 / 0.78);
+  color: #f4aec5;
+}
+
+.meter {
+  position: relative;
+  inline-size: 118px;
+  block-size: 11px;
+  border: 2px solid #38192a;
+  background: rgb(26 18 28 / 0.55);
+}
+
+.meter::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 2px);
+  inline-size: 4px;
+  border-inline: 1.5px solid #38192a;
+}
+
+.meter i {
+  position: absolute;
+  inset: 0;
+  inline-size: calc(var(--fill) * 100%);
+  background: #eda7c0;
+  animation: meter-fill 0.9s 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes meter-fill {
+  from {
+    inline-size: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meter i {
+    animation: none;
+  }
+}
+
+/* The HUD minimap, bottom-left above the tab bar as in the game. */
+.minimap {
+  position: absolute;
+  z-index: 5;
+  inset-inline-start: max(12px, env(safe-area-inset-left));
+  inset-block-end: calc(var(--tab-bar-size) + 12px + env(safe-area-inset-bottom));
+  inline-size: 156px;
+  block-size: 94px;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+}
+
+.shell[data-hud="true"] .screen {
+  padding-block-end: 128px;
 }
