@@ -6,7 +6,7 @@ import styles from "./SignInScreen.module.css";
 export default function SignInScreen({ checking, onEnter, notify }) {
   return (
     <main className={styles.screen}>
-      <h1 className={styles.brand}>Crew Link</h1>
+      <h1 className={styles.brand}>The Crew</h1>
       <div className={styles.card}>
         {checking ? (
           <p role="status">Connecting to your crew…</p>

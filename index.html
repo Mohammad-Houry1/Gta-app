@@ -5,21 +5,50 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#1a141e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="The Crew" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="description" content="Missions, meetups, and messages for your private crew." />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="image" href="/splash.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Passion+One:wght@700&display=swap"
     />
-    <title>Day Ones · Crew Link</title>
+    <title>The Crew</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Splash screen until the app draws over it. -->
+    <div id="root">
+      <div
+        style="
+          position: fixed;
+          inset: 0;
+          display: grid;
+          place-items: end center;
+          padding-block-end: 18vh;
+          background: #1a141e url(/splash.jpg) center / cover;
+        "
+      >
+        <h1
+          style="
+            margin: 0;
+            font:
+              700 clamp(3rem, 16vw, 5rem) / 1 &quot;Passion One&quot;,
+              sans-serif;
+            color: #fff;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            text-shadow: 0 0 24px #f078b5;
+          "
+        >
+          The Crew
+        </h1>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

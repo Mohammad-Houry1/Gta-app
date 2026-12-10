@@ -86,16 +86,78 @@ select,
 textarea {
   -webkit-tap-highlight-color: transparent;
 }
-input,
+/* Every text field, picker and dropdown: dark glass with a pink glow on focus.
+   16px text stops iPhones zooming in when a field is tapped. */
+input:not([type="file"], [type="hidden"], [type="checkbox"], [type="radio"]),
 select,
 textarea {
-  font: inherit;
+  appearance: none;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 46px;
+  padding: 11px 14px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--foreground);
+  font: 400 16px/1.3 var(--font-sans);
+  color-scheme: dark;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s;
 }
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+:is(input, select, textarea)::placeholder {
+  color: var(--muted-foreground);
+  opacity: 0.75;
+}
+:is(input, select, textarea):hover {
+  border-color: rgb(255 255 255 / 0.24);
+}
+:is(input, select, textarea):focus,
+:is(input, select, textarea):focus-visible {
+  outline: 0;
+  border-color: var(--primary);
+  background-color: rgb(255 255 255 / 0.09);
+  box-shadow:
+    0 0 0 3px rgb(240 120 181 / 0.28),
+    inset 0 1px 2px rgb(0 0 0 / 0.35);
+}
+:is(input, select, textarea):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+textarea {
+  min-block-size: 92px;
+  resize: vertical;
+}
+/* Pink chevron instead of the system arrow. */
+select {
+  padding-inline-end: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6' fill='none' stroke='%23f078b5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px;
+}
+select option {
+  background: #1a141e;
+  color: var(--foreground);
+}
+/* Date and time pickers: the calendar icon tinted pink. */
+input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(62%) sepia(48%) saturate(1100%) hue-rotate(290deg);
+}
+input::-webkit-date-and-time-value {
+  text-align: start;
+}
+/* Saved passwords keep the dark field instead of the browser's yellow. */
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  -webkit-box-shadow: 0 0 0 100px #2a2030 inset;
+  caret-color: var(--foreground);
 }
 h1,
 h2,
@@ -350,13 +412,6 @@ h3 {
 }
 .chat-input input {
   flex: 1;
-  min-width: 0;
-  background: none;
-  border: 0;
-  outline: 0;
-  color: var(--foreground);
-  font-size: 11px;
-  padding: 7px;
 }
 .quick-actions {
   display: grid;
@@ -542,28 +597,6 @@ progress::-moz-progress-bar {
   display: grid;
   gap: 17px;
   margin-top: 25px;
-}
-.mission-form input,
-.mission-form textarea,
-.mission-form select {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  padding: 12px;
-  border-radius: 3px;
-  outline: 0;
-  font: 11px var(--font-sans);
-  width: 100%;
-  min-width: 0;
-  color-scheme: dark;
-}
-.mission-form input:focus,
-.mission-form textarea:focus {
-  border-color: var(--primary);
-}
-.mission-form textarea {
-  height: 75px;
-  resize: vertical;
 }
 .form-grid {
   display: grid;
@@ -785,17 +818,6 @@ progress::-moz-progress-bar {
 .chat-message p,
 .quick-actions > button {
   font-size: 0.8125rem;
-}
-.chat-input input,
-.mission-form input,
-.mission-form textarea,
-.mission-form select {
-  font-size: 16px;
-}
-.chat-input input:focus-visible,
-.mission-form :is(input, textarea, select):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
 }
 .quick-actions > button {
   justify-content: space-between;
@@ -1068,13 +1090,6 @@ progress::-moz-progress-bar {
   font: 600 0.875rem/1.25 var(--font-display);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-.mission-form input,
-.mission-form textarea,
-.mission-form select {
-  background: var(--muted);
-  border-radius: 0;
 }
 
 .appreciation {

@@ -52,17 +52,6 @@
   font: 600 1rem/1.2 var(--font-display);
 }
 
-.form input {
-  min-inline-size: 0;
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--foreground);
-  font: 400 1rem/1.25 var(--font-sans);
-}
-
 .form > button,
 .links button,
 button.links {

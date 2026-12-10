@@ -1,6 +1,14 @@
 import { execFileSync } from "node:child_process";
 import console from "node:console";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -74,7 +82,7 @@ runNpm(
   workspace,
 );
 
-const config = { appId: "com.houry.crewlink", appName: "Crew Link", webDir: "dist" };
+const config = { appId: "com.houry.crewlink", appName: "The Crew", webDir: "dist" };
 writeFileSync(join(workspace, "capacitor.config.json"), JSON.stringify(config));
 cpSync(join(root, "dist"), join(workspace, "dist"), { recursive: true });
 bundleFonts();
@@ -93,6 +101,18 @@ writeFileSync(
       '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application',
   ),
 );
+// The Crew's launcher icons and splash (drawn by scripts/make-art.py).
+const res = join(android, "app", "src", "main", "res");
+cpSync(join(root, "android-res"), res, {
+  recursive: true,
+  filter: (source) => !source.endsWith("splash.png") && !source.endsWith("splash-land.png"),
+});
+for (const folder of readdirSync(res)) {
+  if (!folder.startsWith("drawable")) continue;
+  if (!existsSync(join(res, folder, "splash.png"))) continue;
+  const art = folder.includes("land") ? "splash-land.png" : "splash.png";
+  cpSync(join(root, "android-res", art), join(res, folder, "splash.png"));
+}
 run(process.execPath, [capacitor, "sync", "android"], workspace);
 if (process.platform === "win32") {
   // Full path: Windows may not search the current folder for commands.

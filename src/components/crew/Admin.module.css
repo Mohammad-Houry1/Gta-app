@@ -11,17 +11,6 @@
   font-size: 0.8125rem;
 }
 
-.admin input,
-.admin textarea {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 0.9375rem;
-}
-
 .inline {
   display: flex;
   flex-wrap: wrap;

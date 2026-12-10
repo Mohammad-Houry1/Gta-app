@@ -1,4 +1,4 @@
-# Crew Link
+# The Crew
 
 Day Ones is a mobile-first private crew app. The UI is React and JavaScript, served by Vite, and every crew, mission, message and stat comes from Supabase. You sign in with a crew account; there is no demo mode.
 
