@@ -95,7 +95,8 @@ writeFileSync(
 );
 run(process.execPath, [capacitor, "sync", "android"], workspace);
 if (process.platform === "win32") {
-  run("cmd.exe", ["/d", "/c", "gradlew.bat", "assembleDebug"], android);
+  // Full path: Windows may not search the current folder for commands.
+  run("cmd.exe", ["/d", "/c", join(android, "gradlew.bat"), "assembleDebug"], android);
 } else {
   run("./gradlew", ["assembleDebug", "--no-daemon"], android);
 }

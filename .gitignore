@@ -34,3 +34,6 @@ dist-native
 
 # Side-by-side game reference shots: never commit game imagery
 docs/comparison/
+
+.vercel
+.env*

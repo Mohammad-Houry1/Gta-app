@@ -3,6 +3,7 @@
 -- delete those under Authentication > Users if you want them gone too.
 
 drop table if exists public.messages;
+drop table if exists public.together_totals;
 drop table if exists public.together_moves;
 drop table if exists public.member_locations;
 drop table if exists public.relationship_events;
@@ -19,9 +20,14 @@ begin
     and exists (select 1 from cron.job where jobname = 'crew-link-hourly') then
     perform cron.unschedule('crew-link-hourly');
   end if;
+  if to_regclass('cron.job') is not null
+    and exists (select 1 from cron.job where jobname = 'crew-link-prune-together') then
+    perform cron.unschedule('crew-link-prune-together');
+  end if;
 end
 $$;
 drop function if exists public.my_together_metres();
+drop function if exists public.prune_together_moves();
 drop function if exists public.log_together_move();
 drop function if exists public.metres_between(float8, float8, float8, float8);
 drop function if exists public.check_in_nearby(uuid);
