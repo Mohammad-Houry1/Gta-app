@@ -1,0 +1,79 @@
+.channels {
+  display: flex;
+  gap: 6px;
+  padding-block-end: 12px;
+  overflow-x: auto;
+}
+
+.channels button {
+  flex: none;
+  min-block-size: 36px;
+  gap: 6px;
+}
+
+.channels button[aria-selected="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.chipFace {
+  inline-size: 20px;
+  block-size: 20px;
+  font-size: 0.75rem;
+}
+
+.messages {
+  max-block-size: 55vh;
+  overflow-y: auto;
+}
+
+.empty,
+.day {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.day {
+  margin-block: 6px 14px;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+}
+
+.replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+
+.replies button,
+.open {
+  min-block-size: 32px;
+  font-size: 0.75rem;
+}
+
+.open {
+  margin-block-start: 8px;
+}
+
+.unread {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 5px;
+  border-radius: 9px;
+  background: var(--route-pink);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.earlier {
+  justify-self: center;
+  display: block;
+  margin: 0 auto 14px;
+  font-size: 0.75rem;
+}

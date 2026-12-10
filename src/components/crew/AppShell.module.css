@@ -232,3 +232,17 @@
 .shell[data-hud="true"] .screen {
   padding-block-end: 128px;
 }
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 16px;
+  block-size: 16px;
+  margin-inline-start: 5px;
+  padding-inline: 4px;
+  border-radius: 8px;
+  background: var(--route-pink);
+  color: #fff;
+  font-size: 0.625rem;
+  line-height: 1;
+}

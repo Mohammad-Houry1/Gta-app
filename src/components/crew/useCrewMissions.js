@@ -92,11 +92,18 @@ export default function useCrewMissions(userId, roster) {
     if (!userId) return;
     // Settles missions whose 24-hour confirmation window has closed, then loads.
     supabase.rpc("settle_due").then(load, load);
+    // One vote or check-in changes several tables at once; reload once for all of them.
+    let timer;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 300);
+    };
     const channel = supabase.channel("crew-missions");
     for (const table of realtimeTables)
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, load);
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, soon);
     channel.subscribe();
     return () => {
+      clearTimeout(timer);
       supabase.removeChannel(channel);
       setRows([]);
       setXpRows([]);
@@ -111,9 +118,11 @@ export default function useCrewMissions(userId, roster) {
     await load();
   }
 
-  async function create(fields) {
+  // `onId` gets the new mission's id, e.g. to link it from a Meet Up message.
+  async function create(fields, onId) {
     const { data, error } = await supabase.from("missions").insert(fields).select("id").single();
     if (error) return error;
+    onId?.(data.id);
     // The creator is in by default.
     return run(
       supabase.from("mission_responses").insert({ mission_id: data.id, status: "accepted" }),
@@ -130,6 +139,9 @@ export default function useCrewMissions(userId, roster) {
       }),
     );
   const checkIn = (missionId) => run(supabase.rpc("check_in", { p_mission: missionId }));
+  // Checks in only if your shared position is within 150 m of the pin (server-checked).
+  const checkInNearby = (missionId) =>
+    run(supabase.rpc("check_in_nearby", { p_mission: missionId }));
   const end = (missionId) => run(supabase.rpc("end_mission", { p_mission: missionId }));
   const vote = (missionId, choice) =>
     run(supabase.rpc("vote_mission", { p_mission: missionId, p_vote: choice }));
@@ -248,6 +260,7 @@ export default function useCrewMissions(userId, roster) {
     create,
     respond,
     checkIn,
+    checkInNearby,
     end,
     vote,
     cancel,

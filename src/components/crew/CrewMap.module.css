@@ -18,63 +18,6 @@
   border-radius: 10px;
 }
 
-.world {
-  display: block;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.water {
-  fill: var(--map-water);
-}
-.land {
-  fill: var(--map-land);
-}
-.coast {
-  stroke: var(--map-coast);
-  stroke-width: 9;
-  fill: none;
-}
-.shallows {
-  stroke: var(--map-shallows);
-  stroke-width: 1;
-  fill: none;
-}
-.park {
-  fill: var(--map-park);
-}
-.blocks {
-  fill: var(--map-blocks);
-}
-.streets {
-  stroke: var(--map-streets);
-  stroke-width: 4;
-  fill: none;
-}
-.avenues {
-  stroke: var(--map-coast);
-  stroke-width: 6;
-  fill: none;
-}
-
-.route,
-.routeOutline {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.routeOutline {
-  stroke: var(--background);
-  stroke-opacity: 0.28;
-  stroke-width: 9px;
-}
-.route {
-  stroke-width: 6;
-}
-
 .map .liveCanvas,
 .fade {
   position: absolute;
@@ -264,54 +207,6 @@
   height: 12px;
   background: var(--symbol-outline);
   clip-path: polygon(50% 0, 100% 100%, 50% 76%, 0 100%);
-}
-
-.place {
-  fill: var(--map-ink);
-  paint-order: stroke;
-  stroke: var(--map-land);
-  stroke-width: 2.5px;
-  font: 700 15px var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: 0.065em;
-}
-
-.sea {
-  fill: var(--map-foam);
-  font: 600 10px var(--font-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.karim circle,
-.sarah circle,
-.waypoint circle:first-child,
-.location circle {
-  stroke: var(--background);
-  stroke-width: 2px;
-}
-
-.karim circle {
-  fill: var(--success);
-}
-.sarah circle {
-  fill: var(--highlight);
-}
-.karim text,
-.sarah text {
-  fill: var(--background);
-  font: 700 14px var(--font-display);
-}
-
-.waypoint circle:first-child {
-  fill: var(--primary);
-}
-.waypoint circle:last-child,
-.location circle {
-  fill: var(--background);
-}
-.location path {
-  fill: var(--foreground);
 }
 
 .hud {

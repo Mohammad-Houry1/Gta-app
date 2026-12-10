@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { demoMeetupWaypoint, demoRoute } from "./data";
 import {
   addCrewBlips,
   addCrewLayers,
   distanceLabel,
   gpsGranted,
+  hotspotData,
   loadGameStyle,
   loadRenderer,
   mapOptions,
@@ -14,21 +14,20 @@ import {
   routeLength,
   useRoadRoute,
   watchPosition,
+  zoneMiddle,
 } from "./gameMap";
 import styles from "./LiveMinimap.module.css";
 
-// The game's HUD minimap: tilted 3D streets, heat zones, the pink GPS route,
-// your arrow in the middle and an N badge riding the rim. Uses GPS only when
-// location access was already granted; otherwise it shows the demo position.
-// `demo` adds the sample crew blips, heat zones and meetup; a signed-in crew
-// instead gets a pin and route to `target`, its next mission's waypoint.
+// The game's HUD minimap: tilted 3D streets, the crew's heat zones (`places`),
+// friends' blips, a pin and pink GPS route to `target` (the next mission), your
+// arrow in the middle and an N badge riding the rim. Uses GPS only when
+// location access was already granted.
 export default function LiveMinimap({
   ghost = false,
-  fallback = null,
   card = false,
-  demo = true,
   target = null,
   blips = [],
+  places,
 }) {
   const canvas = useRef(null);
   const [surface, setSurface] = useState(null);
@@ -46,7 +45,7 @@ export default function LiveMinimap({
         ...mapOptions,
         container: canvas.current,
         style,
-        center: demoRoute[0],
+        center: [0, 20],
         zoom: 15.4,
         pitch: 52,
         interactive: false,
@@ -96,13 +95,12 @@ export default function LiveMinimap({
   }, [ghost]);
 
   // Kept stable across renders by its text form, so the pin isn't redrawn each time.
-  const destinationKey = (demo ? demoMeetupWaypoint : target)?.join(",") ?? "";
+  const destinationKey = target?.join(",") ?? "";
   const destination = useMemo(
     () => (destinationKey ? destinationKey.split(",").map(Number) : null),
     [destinationKey],
   );
-  // Without GPS the demo stands at its sample spot; a real crew member has no spot.
-  const here = ghost ? null : (fix?.coordinates ?? (demo ? demoRoute[0] : null));
+  const here = ghost ? null : (fix?.coordinates ?? null);
   // Pink route along real roads from you to the meetup pin.
   const road = useRoadRoute(here && destination ? [here, destination] : null);
 
@@ -113,9 +111,7 @@ export default function LiveMinimap({
   useEffect(() => {
     if (!surface) return;
     const { map, Marker } = surface;
-    for (const id of ["crew-heat-fill", "crew-heat-line"])
-      map.setLayoutProperty(id, "visibility", demo ? "visible" : "none");
-    const blips = demo ? addCrewBlips(map, Marker) : addCrewBlips(map, Marker, latestBlips.current);
+    const blips = addCrewBlips(map, Marker, latestBlips.current);
     const pin =
       destination &&
       new Marker({ element: markerElement("pin") }).setLngLat(destination).addTo(map);
@@ -123,18 +119,28 @@ export default function LiveMinimap({
       blips.forEach((blip) => blip.remove());
       pin?.remove();
     };
-  }, [surface, demo, destination, blipsKey]);
+  }, [surface, destination, blipsKey]);
+
+  // The crew's heat zones, hotter where it spent longer.
+  const placesKey = (places ?? []).map(({ id, hours }) => `${id}:${hours}`).join();
+  const latestPlaces = useRef(places);
+  latestPlaces.current = places;
+  useEffect(() => {
+    surface?.map.getSource("crew-heat")?.setData(hotspotData(latestPlaces.current ?? []));
+  }, [surface, placesKey]);
+  // With no GPS and no mission pin, it looks at the crew's top spot or a friend.
+  const lookAt =
+    destination ?? (places?.[0] && zoneMiddle(places[0].zone)) ?? blips[0]?.coordinates ?? null;
+  const lookAtKey = lookAt?.join() ?? "";
   const route = road.line;
   const bearing = fix && !ghost ? fix.heading : 0;
 
   useEffect(() => {
     if (!surface) return;
     const live = fix && !ghost;
-    surface.map.jumpTo({
-      center: live ? fix.coordinates : (here ?? destination ?? demoRoute[0]),
-      bearing: live ? fix.heading : 0,
-    });
-  }, [surface, fix, ghost, here, destination]);
+    const center = live ? fix.coordinates : lookAtKey && lookAtKey.split(",").map(Number);
+    if (center) surface.map.jumpTo({ center, bearing: live ? fix.heading : 0 });
+  }, [surface, fix, ghost, lookAtKey]);
 
   useEffect(() => {
     surface?.map.getSource("crew-route")?.setData(routeData(route));
@@ -149,11 +155,11 @@ export default function LiveMinimap({
   return (
     <span className={styles.frame} data-card={card}>
       <span className={styles.screen} data-ready={Boolean(surface)}>
-        {!surface && fallback}
-        {failed && !fallback && <span className={styles.offline}>Map offline</span>}
+        {failed && <span className={styles.offline}>Map offline</span>}
         <span ref={canvas} className={styles.canvas} />
         {surface && (
           <>
+            {!fix && !lookAt && <span className={styles.offline}>No location yet</span>}
             {here && <span className={styles.player} />}
             {route.length > 1 && (
               <span className={styles.distance}>

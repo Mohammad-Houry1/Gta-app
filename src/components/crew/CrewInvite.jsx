@@ -3,7 +3,7 @@ import { Copy, LockKeyhole, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { supabase } from "./supabase";
 
-export default function CrewInvite({ signedIn, notify, onOpenAccount }) {
+export default function CrewInvite({ notify }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -29,9 +29,7 @@ export default function CrewInvite({ signedIn, notify, onOpenAccount }) {
         <Users size={35} />
       </div>
       <h2>Invite a Friend</h2>
-      {!signedIn ? (
-        <Button onClick={onOpenAccount}>Sign in to invite</Button>
-      ) : code ? (
+      {code ? (
         <>
           <div className="invite-code">
             {code} <LockKeyhole size={18} />

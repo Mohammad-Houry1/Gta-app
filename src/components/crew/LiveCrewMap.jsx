@@ -4,12 +4,12 @@ import { LocateFixed, MapPin, Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ListSkeleton } from "./Skeletons";
 import styles from "./CrewMap.module.css";
-import { crewHotspots, demoRoute } from "./data";
 import {
   addCrewBlips,
   addCrewLayers,
   addPlacePins,
   distanceLabel,
+  gpsGranted,
   hotspotData,
   hottestOf,
   loadGameStyle,
@@ -21,21 +21,18 @@ import {
   routeData,
   useRoadRoute,
   watchPosition,
+  zoneMiddle,
 } from "./gameMap";
 
-const beirut = [35.4836, 33.8965];
-
-// `demo` shows the sample crew; otherwise `places` are the crew's real hotspots
-// and `target` is the next mission's pin.
+// `places` are the crew's hotspots (null while they load), `target` is the next
+// mission's pin and `blips` are friends sharing their location.
 export default function LiveCrewMap({
   ghost,
-  fallback,
   waypoint,
   onWaypointChange,
   picker,
-  demo = true,
   target = null,
-  places: placesProp = crewHotspots,
+  places: placesProp = [],
   blips = [],
 }) {
   // null while the crew's hotspots load.
@@ -45,7 +42,14 @@ export default function LiveCrewMap({
   const frame = useRef(null);
   const card = useRef(null);
   const cardId = useId();
-  const initialWaypoint = useRef(waypoint);
+  // Opens on your pin, else the next mission, the crew's top spot or a friend;
+  // with none of those, on your own position once GPS is allowed.
+  const lookAt =
+    waypoint ??
+    target ??
+    (placesProp?.[0] && zoneMiddle(placesProp[0].zone)) ??
+    blips[0]?.coordinates;
+  const start = useRef(lookAt);
   const follow = useRef(true);
   const [surface, setSurface] = useState(null);
   const [mapState, setMapState] = useState("loading");
@@ -84,8 +88,8 @@ export default function LiveCrewMap({
         ...mapOptions,
         container: canvas.current,
         style,
-        center: initialWaypoint.current ?? beirut,
-        zoom: 15.3,
+        center: start.current ?? [0, 20],
+        zoom: start.current ? 15.3 : 1.5,
         // The game's pause map is top-down and always north-up.
         maxPitch: 0,
         dragRotate: false,
@@ -107,7 +111,7 @@ export default function LiveCrewMap({
         clearTimeout(timeout);
         addCrewLayers(map, { route: [], heat: !picker });
         setOpen(null);
-        if (!picker && demo) addCrewBlips(map, library.Marker);
+        if (!start.current && !picker) gpsGranted().then((granted) => granted && setTracking(true));
         setSurface({ map, Marker: library.Marker, LngLat: library.LngLat });
         setMapState("ready");
       });
@@ -126,17 +130,25 @@ export default function LiveCrewMap({
       request.abort();
       map?.remove();
     };
-  }, [attempt, onWaypointChange, picker, demo]);
+  }, [attempt, onWaypointChange, picker]);
+
+  // Crew data that arrives after the map opened gives it somewhere to look.
+  const lookAtKey = lookAt?.join() ?? "";
+  useEffect(() => {
+    if (!surface || start.current || !lookAtKey) return;
+    start.current = lookAtKey.split(",").map(Number);
+    surface.map.jumpTo({ center: start.current, zoom: 15.3 });
+  }, [surface, lookAtKey]);
 
   // Friends sharing their location, redrawn as they move.
   const latestBlips = useRef(blips);
   latestBlips.current = blips;
   const blipsKey = blips.map(({ label, coordinates }) => label + coordinates).join();
   useEffect(() => {
-    if (!surface || picker || demo) return;
+    if (!surface || picker) return;
     const markers = addCrewBlips(surface.map, surface.Marker, latestBlips.current);
     return () => markers.forEach((marker) => marker.remove());
-  }, [surface, picker, demo, blipsKey]);
+  }, [surface, picker, blipsKey]);
 
   // Heat zones and place icons follow the hotspots as missions pass.
   const latestPlaces = useRef(places);
@@ -199,21 +211,23 @@ export default function LiveCrewMap({
         .setLngLat(coordinates)
         .setRotation(position.heading)
         .addTo(map);
-    if (coordinates && follow.current)
+    if (coordinates && follow.current) {
+      start.current ??= coordinates;
       map.jumpTo({ center: coordinates, zoom: Math.max(map.getZoom(), 15.5) });
+    }
     return () => marker?.remove();
   }, [surface, position, tracking, ghost, waypoint, picker]);
 
   // Where the pin and route point: your own pin, else the next mission's.
-  const goal = waypoint ?? (picker || demo ? null : target);
+  const goal = waypoint ?? (picker ? null : target);
   const goalKey = goal?.join();
   useEffect(() => {
-    const spot = goalKey?.split(",").map(Number) ?? (demo && !picker ? demoRoute.at(-1) : null);
+    const spot = goalKey?.split(",").map(Number);
     if (!surface || !spot) return;
     const marker = new surface.Marker({ element: markerElement("pin") }).setLngLat(spot);
     marker.addTo(surface.map);
     return () => marker.remove();
-  }, [surface, goalKey, picker, demo]);
+  }, [surface, goalKey]);
 
   // As in the game, the card sits beside its icon: its left edge 90 units right
   // of the icon's middle (mirrored near the map's right edge), its top 87 above.
@@ -259,19 +273,8 @@ export default function LiveCrewMap({
 
   const isTracking = tracking && !ghost;
   const here = isTracking ? position?.coordinates : null;
-  // Pink route along real roads: you to the pin, or the demo route when
-  // neither GPS nor a pin is set.
-  const road = useRoadRoute(
-    picker
-      ? null
-      : goal
-        ? here
-          ? [here, goal]
-          : null
-        : here || !demo
-          ? null
-          : [demoRoute[0], demoRoute.at(-1)],
-  );
+  // Pink route along real roads from you to the pin.
+  const road = useRoadRoute(!picker && here && goal ? [here, goal] : null);
 
   useEffect(() => {
     surface?.map.getSource("crew-route")?.setData(routeData(road.line));
@@ -303,7 +306,9 @@ export default function LiveCrewMap({
                 ? "Waypoint set on this device"
                 : goal
                   ? "Next mission pinned · Use my location for the route"
-                  : "Tap the map to drop a waypoint.");
+                  : start.current
+                    ? "Tap the map to drop a waypoint."
+                    : "Use my location to center the map on you.");
 
   return (
     <section aria-label={picker ? "Waypoint picker" : "Live map"}>
@@ -312,7 +317,6 @@ export default function LiveCrewMap({
         ref={frame}
         data-no-swipe
       >
-        {mapState !== "ready" && fallback}
         <div ref={canvas} className={styles.liveCanvas} data-ready={mapState === "ready"} />
         <div className={styles.fade} aria-hidden="true" />
         <div className={styles.hud}>
@@ -322,7 +326,7 @@ export default function LiveCrewMap({
                 ? "Waypoint"
                 : picker
                   ? "Pick meetup spot"
-                  : "Beirut"
+                  : "Live map"
               : mapState === "loading"
                 ? "Loading map…"
                 : "Map unavailable"}
@@ -357,7 +361,10 @@ export default function LiveCrewMap({
                 }
                 follow.current = true;
                 surface.map.easeTo({
-                  center: isTracking && position ? position.coordinates : (waypoint ?? beirut),
+                  center:
+                    isTracking && position
+                      ? position.coordinates
+                      : (waypoint ?? target ?? start.current ?? surface.map.getCenter()),
                   zoom: 15.5,
                   bearing: 0,
                 });

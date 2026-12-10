@@ -1,9 +1,9 @@
 import { useContext } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { crew, PhotoContext } from "./data";
+import { PhotoContext } from "./data";
 
-export function Portrait({ person = 0, name = crew[person].name, className = "" }) {
+export function Portrait({ person = 0, name, className = "" }) {
   const photo = useContext(PhotoContext)[name];
   return (
     <span className={`portrait portrait-${person} ${className}`} aria-hidden="true">

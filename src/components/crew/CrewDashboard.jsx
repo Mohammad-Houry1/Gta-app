@@ -1,15 +1,12 @@
-import { CheckCircle2, ChevronRight, Flame, Link2, Plus, Radio, Users, Zap } from "lucide-react";
+import { CheckCircle2, ChevronRight, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { RelationshipChange, RelationshipHeart } from "./CrewSymbols";
+import { RelationshipHeart } from "./CrewSymbols";
 import CrewMap from "./CrewMap";
 import MissionCard from "./MissionCard";
 import { Portrait, SectionTitle } from "./CrewUI";
 import { relationshipTier } from "./data";
 import { MissionSkeleton, RosterSkeleton } from "./Skeletons";
 import styles from "./CrewDashboard.module.css";
-
-// Real members carry `online` from presence; sample ones count as online unless working.
-const isOnline = (person) => person.online ?? person.status !== "Working";
 
 function CrewRoster({ members, onProfile }) {
   return (
@@ -27,7 +24,7 @@ function CrewRoster({ members, onProfile }) {
           >
             <span className="portrait-wrap">
               <Portrait person={person.id} name={person.name} />
-              <i className={isOnline(person) ? "status-online" : "status-away"} />
+              <i className={person.online ? "status-online" : "status-away"} />
             </span>
             <span className="friend-info">
               <strong>
@@ -55,46 +52,20 @@ function CrewRoster({ members, onProfile }) {
   );
 }
 
-function CrewLink({ linked, onLink, profileName }) {
-  return (
-    <section className={`link-panel ${linked ? "is-linked" : ""}`}>
-      <SectionTitle icon={Link2} title="Crew Link">
-        <span className="signal-label">{linked ? "In range" : "Weak signal"}</span>
-      </SectionTitle>
-      <div className="link-portraits">
-        <Portrait person={0} name={profileName} />
-        <span className="energy-line">
-          <Zap size={18} aria-hidden="true" />
-        </span>
-        <Portrait person={3} />
-      </div>
-      <p>{linked ? "You and Jad are now linked." : "Jad is 4.2 km away."}</p>
-      <Button variant="ghost" className="link-button" onClick={onLink}>
-        {linked ? "Ping Jad again" : "Ping Jad"} <Radio size={15} aria-hidden="true" />
-      </Button>
-    </section>
-  );
-}
-
 export default function CrewDashboard({
   members,
-  showSamples,
-  favorCompleted,
   mission,
   ghost,
-  linked,
   onInvite,
   onCreate,
   onMissionAction,
-  onComplete,
   onFlow,
   onOpenWaypoint,
   onMap,
-  onFavor,
   onProfile,
-  onLink,
   favorCards,
   blips,
+  places,
   rosterLoading,
   missionsLoading,
 }) {
@@ -102,7 +73,7 @@ export default function CrewDashboard({
     <>
       <div className="session-strip">
         <span>
-          <i className="live-dot" /> {members.filter(isOnline).length} online now
+          <i className="live-dot" /> {members.filter(({ online }) => online).length} online now
         </span>
         <Button variant="ghost" onClick={onInvite}>
           <Plus size={16} aria-hidden="true" /> Invite a friend
@@ -115,8 +86,8 @@ export default function CrewDashboard({
               compact
               ghost={ghost}
               onOpenMap={onMap}
-              demo={showSamples}
               target={mission?.waypoint}
+              places={places}
               blips={blips}
             />
             {missionsLoading ? (
@@ -128,7 +99,6 @@ export default function CrewDashboard({
                 <MissionCard
                   mission={mission}
                   onAction={onMissionAction}
-                  onComplete={onComplete}
                   onFlow={onFlow}
                   onOpenWaypoint={onOpenWaypoint}
                 />
@@ -141,44 +111,15 @@ export default function CrewDashboard({
               </div>
             )}
           </section>
-          {/* Laid out like the game's objective card: portrait + title, then
-              "+♥ … will appreciate this", then the task line. */}
-          {/* Sample favor, Crew Link and streak show only in the signed-out demo
-              until favors, locations and stats come from the server. */}
+          {/* Favors are laid out like the game's objective card: portrait + title,
+              then "+♥ … will appreciate this", then the task line. */}
           {favorCards}
-          {showSamples && (
-            <Button variant="ghost" className="appreciation" onClick={onFavor}>
-              <span className="appreciation-head">
-                <Portrait person={1} className="appreciation-portrait" />
-                <strong>Pick up his usual order</strong>
-              </span>
-              <span className="appreciation-reward">
-                <RelationshipChange size={19} />
-                {favorCompleted ? "Favor completed" : "Karim will appreciate this"}
-              </span>
-              <span className="appreciation-detail">
-                Bring him his favorite iced coffee before meeting the crew.
-              </span>
-            </Button>
-          )}
         </div>
         <div className={styles.column}>
           {rosterLoading ? (
             <RosterSkeleton />
           ) : (
             <CrewRoster members={members} onProfile={onProfile} />
-          )}
-          {showSamples && (
-            <>
-              <CrewLink linked={linked} onLink={onLink} profileName={members[0].name} />
-              <div className="daily-stat">
-                <Flame size={22} aria-hidden="true" />
-                <div>
-                  <strong>7-day streak</strong>
-                  <span>Your longest crew streak yet.</span>
-                </div>
-              </div>
-            </>
           )}
         </div>
       </div>

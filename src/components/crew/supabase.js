@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-// Null until .env.local has both values; the app then stays in demo mode.
+// Null until .env.local has both values; sign-in then shows a setup message.
 export const supabase = url && key ? createClient(url, key) : null;
 
 // Everyone in the signed-in member's crew (row-level security limits it), you first.

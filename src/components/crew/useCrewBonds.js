@@ -19,11 +19,18 @@ export default function useCrewBonds(userId) {
   useEffect(() => {
     if (!userId) return;
     load();
+    // A passed mission adds several rows at once; reload once for all of them.
+    let timer;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 300);
+    };
     const channel = supabase.channel("crew-bonds");
     for (const table of ["relationship_events", "favors"])
-      channel.on("postgres_changes", { event: "*", schema: "public", table }, load);
+      channel.on("postgres_changes", { event: "*", schema: "public", table }, soon);
     channel.subscribe();
     return () => {
+      clearTimeout(timer);
       supabase.removeChannel(channel);
       setEvents([]);
       setFavors([]);

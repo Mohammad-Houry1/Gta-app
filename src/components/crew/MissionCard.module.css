@@ -137,28 +137,3 @@
   filter: grayscale(1);
   opacity: 0.55;
 }
-
-.actions {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
-  gap: 4px;
-  padding: 5px 7px;
-  border-block-start: 1px solid var(--border);
-  border-radius: 0 0 5px 5px;
-  background: var(--surface);
-}
-
-.card[data-status="accepted"] .actions {
-  grid-template-columns: 1fr 1fr;
-}
-
-.actions button {
-  min-block-size: 44px;
-  padding-inline: 3px;
-  border-radius: 4px;
-  font-size: clamp(0.75rem, 3.4vw, 0.875rem);
-}
-
-.actions svg {
-  inline-size: 13px;
-}

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { crewBlips } from "./data";
 import styles from "./CrewMap.module.css";
 
 // Shared by the full map and the HUD minimap. Mapbox draws the map; the token
@@ -83,6 +82,28 @@ export function useRoadRoute(ends) {
     const { geometry, distance, duration } = route;
     return { line: geometry.coordinates, meters: distance, seconds: duration };
   }, [key, route]);
+}
+
+const nameCache = new Map();
+
+// A short street or neighbourhood name for a [lng, lat] point, from Mapbox's
+// reverse geocoding; null when it can't be looked up.
+export function placeName([lng, lat]) {
+  const key = `${lng.toFixed(4)},${lat.toFixed(4)}`;
+  if (!nameCache.has(key))
+    nameCache.set(
+      key,
+      fetch(
+        `https://api.mapbox.com/search/geocode/v6/reverse?longitude=${lng}&latitude=${lat}&types=street,neighborhood,locality,place&limit=1&access_token=${token}`,
+      )
+        .then((response) => (response.ok ? response.json() : null))
+        .then((body) => body?.features?.[0]?.properties?.name ?? null)
+        .catch(() => {
+          nameCache.delete(key);
+          return null;
+        }),
+    );
+  return nameCache.get(key);
 }
 
 export function minutesLabel(seconds) {
@@ -307,8 +328,8 @@ export function addCrewLayers(map, { route, heat = true, minimap = false }) {
   });
 }
 
-// Crew blips: the demo's sample crew, or real `blips` ({ label, coordinates }).
-export function addCrewBlips(map, Marker, blips = crewBlips) {
+// Crew blips for friends sharing their location ({ label, coordinates }).
+export function addCrewBlips(map, Marker, blips) {
   return blips.map(({ label, coordinates }) => {
     const element = document.createElement("div");
     element.className = styles.blip;
@@ -352,12 +373,8 @@ export function addPlacePins(map, Marker, interactive, places) {
       element.innerHTML = placeIcon(place.kind);
     }
     // It sits in the middle of the hangout's zone.
-    const middle = place.zone.reduce(
-      ([x, y], [lng, lat]) => [x + lng / place.zone.length, y + lat / place.zone.length],
-      [0, 0],
-    );
     const marker = new Marker({ element, anchor: place.kind in pinSymbols ? "bottom" : "center" })
-      .setLngLat(middle)
+      .setLngLat(zoneMiddle(place.zone))
       .addTo(map);
     return { place, element, marker };
   });
@@ -405,6 +422,10 @@ export async function watchPosition(onPosition, onError) {
   const id = navigator.geolocation.watchPosition(onPosition, onError, options);
   return () => navigator.geolocation.clearWatch(id);
 }
+
+// The middle of a zone's corners, as [lng, lat].
+export const zoneMiddle = (zone) =>
+  [0, 1].map((axis) => zone.reduce((total, point) => total + point[axis], 0) / zone.length);
 
 // An eight-sided zone about `radius` metres around a point, for heat areas.
 export function zoneAround([lng, lat], radius = 110) {

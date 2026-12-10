@@ -1,18 +1,14 @@
 import { useState } from "react";
 import {
-  ArrowUpRight,
   Bell,
   CheckCircle2,
-  ChevronRight,
   Clock,
-  Coffee,
   Flame,
   Ghost,
   LockKeyhole,
   Navigation,
   Plus,
   Radio,
-  Send,
   Shield,
   Target,
   Zap,
@@ -22,7 +18,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import CrewMap from "./CrewMap";
 import { ListSkeleton, MissionSkeleton, StatsSkeleton } from "./Skeletons";
-import { crewHotspots } from "./data";
+import { distanceLabel, zoneMiddle } from "./gameMap";
 import MissionCard from "./MissionCard";
 import { Picker, Portrait, SectionTitle, Toggle } from "./CrewUI";
 import styles from "./CrewScreens.module.css";
@@ -34,7 +30,6 @@ export function Missions({
   missions,
   history,
   onMissionAction,
-  onComplete,
   onFlow,
   onOpenWaypoint,
   onReplay,
@@ -82,7 +77,6 @@ export function Missions({
                 key={m.id}
                 mission={m}
                 onAction={onMissionAction}
-                onComplete={onComplete}
                 onFlow={onFlow}
                 onOpenWaypoint={onOpenWaypoint}
               />
@@ -110,16 +104,12 @@ export function Missions({
   );
 }
 
-const middleOf = (zone) =>
-  [0, 1].map((axis) => zone.reduce((total, point) => total + point[axis], 0) / zone.length);
-
 export function MapScreen({
   ghost,
   onGhostChange,
   waypoint,
   waypointLabel,
   onWaypointChange,
-  demo,
   nextMission,
   places,
   onMeetUp,
@@ -127,7 +117,7 @@ export function MapScreen({
 }) {
   // The card shows your pin, else the next mission, else the crew's top spot.
   // null places means the crew's hotspots are still loading.
-  const top = (places === undefined ? crewHotspots : (places ?? []))[0];
+  const top = places?.[0];
   const spot = waypoint
     ? {
         coordinates: waypoint,
@@ -142,7 +132,7 @@ export function MapScreen({
         }
       : top
         ? {
-            coordinates: middleOf(top.zone),
+            coordinates: zoneMiddle(top.zone),
             label: top.name,
             note: `The usual spot · ${top.hours} h together this month`,
           }
@@ -151,7 +141,7 @@ export function MapScreen({
     <>
       <div className="view-toolbar">
         <span className="eyebrow">
-          <i className="live-dot" /> BEIRUT RADAR
+          <i className="live-dot" /> CREW RADAR
         </span>
         <div className="setting-inline">
           <Ghost size={17} /> Ghost mode
@@ -162,7 +152,6 @@ export function MapScreen({
         ghost={ghost}
         waypoint={waypoint}
         onWaypointChange={onWaypointChange}
-        demo={demo}
         target={nextMission?.waypoint}
         places={places}
         blips={blips}
@@ -179,87 +168,6 @@ export function MapScreen({
         </Button>
       </div>
     </>
-  );
-}
-
-export function RadioScreen({ messages, onSend, notify }) {
-  const [text, setText] = useState("");
-  return (
-    <div className="radio-layout">
-      <section className="chat-panel">
-        <div className="section-title">
-          <h2>
-            <Radio size={18} /> CREW FREQUENCY
-          </h2>
-          <span>PRIVATE CHANNEL</span>
-        </div>
-        <div className="chat-messages">
-          {messages.map((m, i) => (
-            <div className={`chat-message ${m.name === "You" ? "own" : ""}`} key={i}>
-              <Portrait person={m.name === "Karim" ? 1 : m.name === "Sarah" ? 2 : 0} />
-              <div>
-                <small>
-                  {m.name} <span>{m.time}</span>
-                </small>
-                <p>{m.text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <form
-          className="chat-input"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim()) {
-              onSend(text.trim());
-              setText("");
-            }
-          }}
-        >
-          <input
-            aria-label="Message the crew"
-            placeholder="Tune in to the crew…"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <Button size="icon" aria-label="Send message" type="submit">
-            <Send size={17} />
-          </Button>
-        </form>
-      </section>
-      <section>
-        <div className="section-title">
-          <h2>QUICK TRANSMISSIONS</h2>
-        </div>
-        <div className="quick-actions">
-          {[
-            "I'm outside.",
-            "On my way.",
-            "Running late.",
-            "Come downstairs.",
-            "Where are you?",
-            "Let's go.",
-          ].map((t) => (
-            <Button variant="ghost" key={t} onClick={() => onSend(t)}>
-              {t}
-              <ArrowUpRight size={16} />
-            </Button>
-          ))}
-        </div>
-        <div className="radio-vibe">
-          <Radio size={32} />
-          <span className="eyebrow">TONIGHT’S FREQUENCY</span>
-          <h2>
-            NO PLANS.
-            <br />
-            GOOD VIBES.
-          </h2>
-          <Button variant="ghost" onClick={() => notify("VIBE UPDATED · Night drive")}>
-            NIGHT DRIVE <ChevronRight size={15} />
-          </Button>
-        </div>
-      </section>
-    </div>
   );
 }
 
@@ -280,9 +188,9 @@ function streakDays(history) {
 
 const hoursLabel = (minutes) => `${Math.round((minutes / 60) * 10) / 10}`;
 
-// Signed in, every number comes from the crew's passed missions; signed out,
-// the demo's sample numbers (`demo`).
-export function Progress({ history, rank, crewXp, demo, crewAwards, loading }) {
+// Every number comes from the crew's passed missions, except `metresTogether`:
+// how far you've moved with a crew member in range (null while it loads).
+export function Progress({ history, rank, crewAwards, metresTogether, loading }) {
   if (loading)
     return (
       <>
@@ -295,42 +203,33 @@ export function Progress({ history, rank, crewXp, demo, crewAwards, loading }) {
     );
   const minutes = history.map(({ mission }) => mission?.flow?.report?.minutes ?? 0);
   const longest = Math.max(0, ...minutes);
-  const streak = demo ? 0 : streakDays(history);
-  const stats = demo
-    ? [
-        ["MISSIONS PASSED", String(22 + history.length), Target],
-        ["HOURS TOGETHER", "128", Clock],
-        ["CREW STREAK", "7 days", Flame],
-        ["DISTANCE TOGETHER", "342 km", Navigation],
-      ]
-    : [
-        ["MISSIONS PASSED", String(history.length), Target],
-        ["HOURS TOGETHER", hoursLabel(minutes.reduce((total, value) => total + value, 0)), Clock],
-        ["CREW STREAK", `${streak} day${streak === 1 ? "" : "s"}`, Flame],
-        ["CREW XP", crewXp.toLocaleString("en-US"), Zap],
-      ];
+  const streak = streakDays(history);
+  const stats = [
+    ["MISSIONS PASSED", String(history.length), Target],
+    ["HOURS TOGETHER", hoursLabel(minutes.reduce((total, value) => total + value, 0)), Clock],
+    ["CREW STREAK", `${streak} day${streak === 1 ? "" : "s"}`, Flame],
+    [
+      "DISTANCE TOGETHER",
+      metresTogether === null ? "…" : distanceLabel(metresTogether),
+      Navigation,
+    ],
+  ];
   // [title, how to get it, icon, unlocked]
-  const awards = demo
-    ? [
-        ["THE DAY ONES", "Reach crew rank 4", Shield, true],
-        ["NEVER A DULL MOMENT", "Complete 20 missions", Zap, true],
-        ["COFFEE CONNECTION", "Complete 10 favors", Coffee, true],
-      ]
-    : [
-        ["THE DAY ONES", `Reach crew rank 4 · Now rank ${rank.level}`, Shield, rank.level >= 4],
-        [
-          "NEVER A DULL MOMENT",
-          `Complete 20 missions · ${Math.min(history.length, 20)}/20`,
-          Zap,
-          history.length >= 20,
-        ],
-        [
-          "LONGEST HANGOUT",
-          longest ? `${hoursLabel(longest)} h on one mission` : "Pass a mission together",
-          Clock,
-          longest > 0,
-        ],
-      ];
+  const awards = [
+    ["THE DAY ONES", `Reach crew rank 4 · Now rank ${rank.level}`, Shield, rank.level >= 4],
+    [
+      "NEVER A DULL MOMENT",
+      `Complete 20 missions · ${Math.min(history.length, 20)}/20`,
+      Zap,
+      history.length >= 20,
+    ],
+    [
+      "LONGEST HANGOUT",
+      longest ? `${hoursLabel(longest)} h on one mission` : "Pass a mission together",
+      Clock,
+      longest > 0,
+    ],
+  ];
   return (
     <>
       <div className="stats-grid">
@@ -355,24 +254,20 @@ export function Progress({ history, rank, crewXp, demo, crewAwards, loading }) {
           </div>
         ))}
       </div>
-      {crewAwards && (
-        <>
-          <div className="section-title history-heading">
-            <h2>CREW AWARDS</h2>
-            <span>Last 30 days</span>
+      <div className="section-title history-heading">
+        <h2>CREW AWARDS</h2>
+        <span>Last 30 days</span>
+      </div>
+      <div className="achievement-grid">
+        {crewAwards.map(({ title, detail, name }) => (
+          <div className="achievement" key={title} data-locked={!name || undefined}>
+            <Trophy size={30} />
+            <h2>{title}</h2>
+            <p>{detail}</p>
+            <span>{name ?? "NOBODY YET"}</span>
           </div>
-          <div className="achievement-grid">
-            {crewAwards.map(({ title, detail, name }) => (
-              <div className="achievement" key={title} data-locked={!name || undefined}>
-                <Trophy size={30} />
-                <h2>{title}</h2>
-                <p>{detail}</p>
-                <span>{name ?? "NOBODY YET"}</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+        ))}
+      </div>
       <div className="section-title history-heading">
         <h2>RECENT MISSIONS</h2>
       </div>
@@ -452,15 +347,15 @@ export function SettingsScreen({
   shareUntil,
   setShareUntil,
   shareError,
+  onAdmin,
   availability,
   setAvailability,
-  demo,
   sound,
   setSound,
   ghost,
   setGhost,
   accountName,
-  onAccount,
+  onSignOut,
   onAlertPreview,
 }) {
   const [active, setActive] = useState("Mission notifications");
@@ -471,7 +366,7 @@ export function SettingsScreen({
         <SectionTitle title="Notifications & Audio" />
         {[
           ["Mission notifications", push, onPushChange],
-          ...(demo ? [] : [["Crew proximity alerts", proximityAlerts, setProximityAlerts]]),
+          ["Crew proximity alerts", proximityAlerts, setProximityAlerts],
           ["Menu sounds", sound, setSound],
         ].map(([label, value, setter]) => (
           <SettingRow key={label} {...row(label)}>
@@ -494,16 +389,14 @@ export function SettingsScreen({
             Crew only <LockKeyhole size={13} />
           </strong>
         </SettingRow>
-        {!demo && (
-          <SettingRow {...row("Share my location")}>
-            <Picker
-              label="Share my location"
-              options={shareOptions}
-              value={shareLabel(shareUntil)}
-              onChange={(label) => setShareUntil(shareEnd(label))}
-            />
-          </SettingRow>
-        )}
+        <SettingRow {...row("Share my location")}>
+          <Picker
+            label="Share my location"
+            options={shareOptions}
+            value={shareLabel(shareUntil)}
+            onChange={(label) => setShareUntil(shareEnd(label))}
+          />
+        </SettingRow>
         {shareError && <p role="alert">{shareError}</p>}
         <SettingRow {...row("Availability")}>
           <Picker
@@ -513,12 +406,20 @@ export function SettingsScreen({
             onChange={setAvailability}
           />
         </SettingRow>
+        {onAdmin && (
+          <div className="history-heading">
+            <SectionTitle title="Crew admin" />
+            <p>Rename the crew, manage members and invite codes, and edit quick transmissions.</p>
+            <Button variant="outline" onClick={onAdmin}>
+              <Shield size={17} aria-hidden="true" /> Open crew admin
+            </Button>
+          </div>
+        )}
         <div className="history-heading">
           <SectionTitle title="Account" />
-          {accountName && <p>Signed in · {accountName}</p>}
-          <Button variant="outline" onClick={onAccount}>
-            {accountName && <LogOut size={17} aria-hidden="true" />}
-            {accountName ? "Sign out" : "Sign in or register"}
+          <p>Signed in · {accountName}</p>
+          <Button variant="outline" onClick={onSignOut}>
+            <LogOut size={17} aria-hidden="true" /> Sign out
           </Button>
         </div>
       </section>
@@ -528,11 +429,9 @@ export function SettingsScreen({
         <p>
           {ghost
             ? "GPS is off and your position is hidden."
-            : demo
-              ? "Your pin appears alongside the crew on the demo map."
-              : shareUntil
-                ? "Your crew sees you on their map while you share your location."
-                : "Your location only shows on your own map. Share it in Location & Privacy."}
+            : shareUntil
+              ? "Your crew sees you on their map while you share your location."
+              : "Your location only shows on your own map. Share it in Location & Privacy."}
         </p>
       </div>
     </div>

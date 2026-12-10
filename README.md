@@ -1,6 +1,6 @@
 # Crew Link
 
-Day Ones is a mobile-first crew app prototype. The UI is React and JavaScript, served by Vite. Missions, messages, and preferences use demo data and reset when the app reloads.
+Day Ones is a mobile-first private crew app. The UI is React and JavaScript, served by Vite, and every crew, mission, message and stat comes from Supabase. You sign in with a crew account; there is no demo mode.
 
 ## Run locally
 
@@ -21,25 +21,8 @@ With Android Studio's SDK (API 36), JDK 21, and Node.js 24 installed, run `npm r
 - [V1 scope and architecture](docs/v1.md)
 - [Visual reference guide](docs/design-reference.md)
 
-Open **Settings → Account preview** to try sign-in or registration. Use test details and the demo invite code shown in the form.
+## Backend
 
-This project was built with [Lovable](https://lovable.dev).
+Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_MAPBOX_TOKEN` in `.env.local`. In Supabase > SQL Editor, run `supabase/setup.sql`, then each numbered file in `supabase/` in order. `supabase/reset.sql` removes everything so you can start again.
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/08495c7c-2ba0-4089-91a3-3f6ca5387110).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+Distance together and heat zones come from shared locations: while two crew members share their location within 150 m of each other, `09-together.sql` logs how far and how long they move together.

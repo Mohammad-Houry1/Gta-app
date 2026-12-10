@@ -28,7 +28,16 @@ export default function useCrewLocations(userId, sharing) {
     load();
     const channel = supabase
       .channel("crew-locations")
-      .on("postgres_changes", { event: "*", schema: "public", table: "member_locations" }, load);
+      // Each change carries the row, so it's applied without reloading.
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "member_locations" },
+        ({ eventType, new: row, old }) =>
+          setRows((current) => [
+            ...current.filter(({ user_id }) => user_id !== (row?.user_id ?? old?.user_id)),
+            ...(eventType === "DELETE" ? [] : [row]),
+          ]),
+      );
     channel.subscribe();
     // Re-checks which positions are still fresh.
     const tick = setInterval(() => setNow(Date.now()), 60000);

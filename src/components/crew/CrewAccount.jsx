@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Shield } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { crew } from "./data";
 import PasswordInput from "./PasswordInput";
 import { profileName, supabase } from "./supabase";
 import styles from "./CrewAccount.module.css";
@@ -43,7 +42,8 @@ export default function CrewAccount({ onEnter, notify, initialMode = "signIn" })
     const password = fields.get("password");
     setError("");
     setNotice("");
-    if (!supabase) return setError("The crew server isn't connected yet. Use the demo profile.");
+    if (!supabase)
+      return setError("The crew server isn't connected. Add the Supabase keys to .env.local.");
     if (confirmsPassword && password !== fields.get("confirmation")) {
       return setError("The passwords need to match.");
     }
@@ -192,9 +192,6 @@ export default function CrewAccount({ onEnter, notify, initialMode = "signIn" })
         <div className={styles.links}>
           <Button variant="ghost" onClick={() => selectMode("forgot")}>
             Forgot password?
-          </Button>
-          <Button variant="ghost" onClick={() => onEnter(crew[0].name)}>
-            Use demo profile
           </Button>
         </div>
       )}

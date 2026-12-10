@@ -1,0 +1,23 @@
+.screen {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  min-block-size: 100dvh;
+  padding: 24px 16px;
+}
+
+.brand {
+  margin: 0;
+  font: 400 clamp(2.4rem, 11vw, 3.4rem) / 1 var(--font-display);
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.card {
+  inline-size: min(100%, 420px);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}

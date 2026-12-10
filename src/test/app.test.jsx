@@ -15,19 +15,34 @@ vi.mock("../components/crew/LiveCrewMap", () => ({
   },
 }));
 
+// Sign-in state: `session.current` is restored on load, and signing up, in or
+// out tells the app the way Supabase does.
+const session = vi.hoisted(() => ({ current: null, listener: null }));
 const auth = vi.hoisted(() => ({
-  onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe() {} } } })),
-  signUp: vi.fn(async () => ({ data: { session: {} }, error: null })),
+  onAuthStateChange: vi.fn((callback) => {
+    session.listener = callback;
+    callback("INITIAL_SESSION", session.current);
+    return { data: { subscription: { unsubscribe() {} } } };
+  }),
+  signUp: vi.fn(async () => {
+    session.listener("SIGNED_IN", { user: { id: "u1" } });
+    return { data: { session: {} }, error: null };
+  }),
   signInWithPassword: vi.fn(),
-  signOut: vi.fn(),
+  signOut: vi.fn(async () => session.listener("SIGNED_OUT", null)),
 }));
 const rpc = vi.hoisted(() =>
   vi.fn(async (name, args = {}) => ({
     data:
-      name === "name_is_free" ? args.display_name !== "Karim" : args.invite_code === "CREW-GOOD",
+      name === "my_together_metres"
+        ? 2400
+        : name === "name_is_free"
+          ? args.display_name !== "Karim"
+          : args.invite_code === "CREW-GOOD",
   })),
 );
 
+const inserted = vi.hoisted(() => vi.fn());
 const upsert = vi.hoisted(() => vi.fn(async () => ({ error: null })));
 const missionRows = vi.hoisted(() => [
   {
@@ -70,8 +85,33 @@ const tableRows = vi.hoisted(() => ({
       state: "done",
     },
   ],
+  messages: [
+    {
+      id: "msg1",
+      sender: "u2",
+      recipient: null,
+      body: "Usual spot tonight?",
+      kind: "text",
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: "msg2",
+      sender: "u2",
+      recipient: "u1",
+      body: "Checking in on you. All good?",
+      kind: "checkin",
+      created_at: new Date().toISOString(),
+    },
+  ],
+  crews: { id: "c1", name: "Day Ones", vibe: "Night drive.", quick_phrases: ["Pull up."] },
   relationship_events: [
     { id: 1, user_a: "u1", user_b: "u2", amount: 5, reason: "favor", mission_id: null },
+  ],
+  // Ten minutes together in one spot this month.
+  together_moves: [
+    { user_id: "u1", lng: 35.4822, lat: 33.8961, metres: 40, seconds: 300 },
+    { user_id: "u1", lng: 35.4823, lat: 33.8962, metres: 20, seconds: 300 },
+    { user_id: "u2", lng: 35.4822, lat: 33.8961, metres: 30, seconds: 300 },
   ],
 }));
 // Just enough of the Supabase client for the missions, favors and ledgers.
@@ -80,10 +120,26 @@ const from = vi.hoisted(() => (table) => {
   return {
     select: () => ({
       neq: () => ({ order: async () => ({ data }) }),
+      order: () => ({ limit: async () => ({ data: [...data].reverse() }) }),
+      maybeSingle: async () => ({ data }),
+      is: () => ({ gt: () => ({ order: async () => ({ data: [] }) }) }),
+      gte: async () => ({ data }),
       // The ledgers are read without filters.
       then: (resolve) => resolve({ data }),
     }),
     upsert,
+    insert: (row) => {
+      inserted(table, row);
+      return {
+        select: () => ({
+          single: async () => ({
+            data: { id: `new-${Math.random()}`, created_at: new Date().toISOString(), ...row },
+            error: null,
+          }),
+        }),
+        then: (resolve) => resolve({ error: null }),
+      };
+    },
     delete: () => ({ eq: async () => ({ error: null }) }),
   };
 });
@@ -108,14 +164,46 @@ vi.mock("../components/crew/supabase", () => ({
   ],
 }));
 
+// Map tiles, routes and place names all come from Mapbox; here every lookup
+// names the spot "Hamra Street".
+vi.stubGlobal(
+  "fetch",
+  vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ features: [{ properties: { name: "Hamra Street" } }] }),
+  })),
+);
+
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  session.current = null;
 });
 
+// Opens the app as Hamoudi, the crew admin.
+async function renderSignedIn() {
+  session.current = { user: { id: "u1" } };
+  render(<CrewApp />);
+  await screen.findByRole("button", { name: /Hamoudi You Crew admin/ });
+}
+
+function openRegister() {
+  render(<CrewApp />);
+  const account = within(screen.getByRole("region", { name: "Crew account" }));
+  fireEvent.click(account.getByRole("button", { name: "Register" }));
+  return account;
+}
+
 describe("Crew Link", () => {
-  it("opens the crew screen and switches screens from the app navigation", () => {
+  it("shows only the sign-in screen until you sign in", () => {
     render(<CrewApp />);
+    expect(screen.getByRole("region", { name: "Crew account" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/demo/i)).not.toBeInTheDocument();
+  });
+
+  it("opens the crew screen and switches screens from the app navigation", async () => {
+    await renderSignedIn();
 
     expect(screen.getByRole("heading", { name: "The Crew", level: 1 })).toBeInTheDocument();
     const navigation = screen.getByRole("navigation", { name: "Main navigation" });
@@ -138,21 +226,10 @@ describe("Crew Link", () => {
     expect(preview).toBeDisabled();
     // Settings are remembered after a reload.
     expect(localStorage.getItem("crew-link:ghost")).toBe("true");
-    expect(screen.queryByRole("switch", { name: "Crew proximity alerts" })).not.toBeInTheDocument();
   });
 
-  it("preserves mission actions when switching screens", () => {
-    render(<CrewApp />);
-
-    fireEvent.click(screen.getByRole("button", { name: /^accept$/i }));
-    expect(screen.getByRole("status")).toHaveTextContent(/MISSION ACCEPTED/);
-    fireEvent.click(screen.getByRole("button", { name: "Missions" }));
-
-    expect(screen.getByRole("button", { name: /^complete$/i })).toBeInTheDocument();
-  });
-
-  it("reopens a mission's exact waypoint, including after replay", () => {
-    render(<CrewApp />);
+  it("sends a new mission to the crew with its map pin", async () => {
+    await renderSignedIn();
     fireEvent.click(screen.getByRole("button", { name: "Missions", exact: true }));
     fireEvent.click(screen.getByRole("button", { name: /new mission/i }));
 
@@ -167,30 +244,22 @@ describe("Crew Link", () => {
     expect(form.getByLabelText("Mission title")).toHaveValue("Coffee run");
     fireEvent.click(form.getByRole("button", { name: "Create mission" }));
 
-    function openWaypoint() {
-      fireEvent.click(screen.getByRole("button", { name: "Open waypoint for Coffee run" }));
-      expect(screen.getByRole("heading", { name: "Corner café" })).toBeInTheDocument();
-      expect(screen.getByLabelText("Map coordinates")).toHaveTextContent("35.5004, 33.8882");
-      fireEvent.click(screen.getByRole("button", { name: "Missions", exact: true }));
-    }
-
-    openWaypoint();
-    const mission = within(screen.getByRole("heading", { name: "Coffee run" }).closest("article"));
-    fireEvent.click(mission.getByRole("button", { name: "ACCEPT" }));
-    fireEvent.click(mission.getByRole("button", { name: "COMPLETE" }));
-    expect(screen.getByRole("status")).toHaveTextContent(/MISSION PASSED/);
-
-    fireEvent.click(screen.getByRole("button", { name: "History" }));
-    fireEvent.click(screen.getByRole("button", { name: "Replay Coffee run" }));
-    openWaypoint();
+    await waitFor(() =>
+      expect(inserted).toHaveBeenCalledWith(
+        "missions",
+        expect.objectContaining({
+          title: "Coffee run",
+          location: "Corner café",
+          waypoint_lng: 35.5004,
+          waypoint_lat: 33.8882,
+        }),
+      ),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(/Sent to the crew/);
   });
 
   it("checks the invite code with the server before creating the account", async () => {
-    render(<CrewApp />);
-    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sign in or register" }));
-    const account = within(screen.getByRole("dialog", { name: "Crew account" }));
-    fireEvent.click(account.getByRole("button", { name: "Register" }));
+    const account = openRegister();
     const fields = {
       Nickname: "Nour",
       Email: "nour@example.com",
@@ -220,7 +289,9 @@ describe("Crew Link", () => {
       target: { value: "crew-good" },
     });
     fireEvent.click(submit);
-    expect(await screen.findByRole("button", { name: /Nour You Available/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /Hamoudi You Crew admin/ }),
+    ).toBeInTheDocument();
     expect(auth.signUp).toHaveBeenCalledWith({
       email: "nour@example.com",
       password: "sample123",
@@ -233,16 +304,12 @@ describe("Crew Link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(auth.signOut).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Sign in or register" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Crew account" })).toBeInTheDocument();
   });
 
   it("asks a new member to confirm their email when the server requires it", async () => {
     auth.signUp.mockResolvedValueOnce({ data: { session: null }, error: null });
-    render(<CrewApp />);
-    fireEvent.click(screen.getByRole("button", { name: "Your profile" }));
-    fireEvent.click(screen.getByRole("button", { name: "Sign in or register" }));
-    const account = within(screen.getByRole("dialog", { name: "Crew account" }));
-    fireEvent.click(account.getByRole("button", { name: "Register" }));
+    const account = openRegister();
     const fields = {
       Nickname: "Rami",
       Email: "rami@example.com",
@@ -255,26 +322,16 @@ describe("Crew Link", () => {
     }
     fireEvent.click(account.getByRole("button", { name: "Join crew" }));
     expect(await account.findByText(/Check rami@example.com/)).toBeInTheDocument();
-    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent(/CHECK YOUR EMAIL/);
+    expect(screen.getByRole("status")).toHaveTextContent(/CHECK YOUR EMAIL/);
     const modes = within(account.getByRole("group", { name: "Account action" }));
     expect(modes.getByRole("button", { name: "Sign in" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the real crew once signed in", async () => {
-    auth.onAuthStateChange.mockImplementationOnce((callback) => {
-      callback("INITIAL_SESSION", { user: { id: "u1" } });
-      return { data: { subscription: { unsubscribe() {} } } };
-    });
-    render(<CrewApp />);
-    expect(
-      await screen.findByRole("button", { name: /Hamoudi You Crew admin/ }),
-    ).toBeInTheDocument();
+    await renderSignedIn();
     expect(screen.getByRole("button", { name: /Rami Crew member/ })).toBeInTheDocument();
     expect(screen.getByText("2 / 6 in crew")).toBeInTheDocument();
     expect(screen.getByText("Rank 01")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Sarah/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Karim will appreciate this")).not.toBeInTheDocument();
-    expect(screen.queryByText("Jad is 4.2 km away.")).not.toBeInTheDocument();
 
     const mission = within(
       (await screen.findByRole("heading", { name: "Shawarma at midnight" })).closest("article"),
@@ -304,25 +361,57 @@ describe("Crew Link", () => {
     expect(screen.getByRole("heading", { name: "No passed missions yet" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Active" }));
 
-    // Map tab: no sample spots for a real crew, and Meet up here opens a mission.
+    // Map tab: the ten minutes together make the crew's top spot, named from
+    // the map, and Meet up here plans a mission there.
     fireEvent.click(screen.getByRole("button", { name: "Map", exact: true }));
-    expect(screen.getByRole("heading", { name: "No spot yet" })).toBeInTheDocument();
-    expect(screen.queryByText("Furn Beaino")).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Hamra Street" })).toBeInTheDocument();
+    expect(screen.getByText("The usual spot · 0.2 h together this month")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /MEET UP HERE/ }));
-    expect(await screen.findByRole("textbox", { name: "Meetup spot" })).toHaveValue("");
+    expect(await screen.findByRole("textbox", { name: "Meetup spot" })).toHaveValue("Hamra Street");
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
 
-    // Progress: real counts, no sample numbers, and no Radio tab.
+    // Progress: real counts and your distance with the crew.
     fireEvent.click(screen.getByRole("button", { name: "Progress", exact: true }));
     expect(
       screen.getByText("Passed missions show here with the XP they earned."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("342 km")).not.toBeInTheDocument();
+    expect(screen.getByText("DISTANCE TOGETHER").parentElement).toHaveTextContent("2.4 km");
     // Rami checked in an hour after the Corniche walk started.
     expect(screen.getByRole("heading", { name: "ALWAYS LATE" }).parentElement).toHaveTextContent(
       "RAMI",
     );
-    expect(screen.queryByRole("button", { name: "Radio", exact: true })).not.toBeInTheDocument();
+
+    // Radio: the crew channel, a quick phrase from the crew's settings, and
+    // answering Rami's Check In in your private chat.
+    // Rami's two messages show as unread on the Radio tab.
+    fireEvent.click(screen.getByRole("button", { name: "Radio 2 unread" }));
+    expect(await screen.findByText("Usual spot tonight?")).toBeInTheDocument();
+    expect(screen.getByText("NIGHT DRIVE.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Pull up\./ }));
+    await waitFor(() =>
+      expect(inserted).toHaveBeenCalledWith(
+        "messages",
+        expect.objectContaining({ recipient: null, body: "Pull up." }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Rami/ }));
+    fireEvent.click(screen.getByRole("button", { name: "All good 👍" }));
+    await waitFor(() =>
+      expect(inserted).toHaveBeenCalledWith(
+        "messages",
+        expect.objectContaining({ recipient: "u2", kind: "reply", reply_to: "msg2" }),
+      ),
+    );
+
+    // Crew admin (you're the admin): rename the crew and make Rami an admin.
+    fireEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open crew admin" }));
+    expect(screen.getByRole("textbox", { name: "Crew name" })).toHaveValue("Day Ones");
+    expect(await screen.findByText("No open invite codes.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Make admin" }));
+    await waitFor(() =>
+      expect(rpc).toHaveBeenCalledWith("admin_set_admin", { p_user: "u2", p_admin: true }),
+    );
 
     // Rami's profile: your real score together, and a favor to start.
     fireEvent.click(screen.getByRole("button", { name: "Crew", exact: true }));
@@ -333,19 +422,8 @@ describe("Crew Link", () => {
     expect(screen.getByRole("heading", { name: "A favor for Rami" })).toBeInTheDocument();
   });
 
-  it("applies the relationship reward once", () => {
-    render(<CrewApp />);
-    const favor = screen.getByRole("button", { name: /pick up his usual order/i });
-    fireEvent.click(favor);
-    fireEvent.click(screen.getByRole("button", { name: /^complete favor$/i }));
-    expect(screen.getByRole("button", { name: /Karim.*83%/i })).toBeInTheDocument();
-
-    fireEvent.click(favor);
-    expect(screen.getByRole("button", { name: /^favor completed$/i })).toBeDisabled();
-  });
-
   it("offers the home screen install when the browser allows it", async () => {
-    render(<CrewApp />);
+    await renderSignedIn();
     expect(screen.queryByRole("region", { name: "Add to Home Screen" })).not.toBeInTheDocument();
 
     const offer = new Event("beforeinstallprompt", { cancelable: true });

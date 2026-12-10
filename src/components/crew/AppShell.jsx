@@ -9,13 +9,13 @@ const tabs = [
   { id: "crew", label: "Crew", title: "The Crew" },
   { id: "missions", label: "Missions", title: "Missions" },
   { id: "map", label: "Map", title: "Crew Map" },
-  // Radio is hidden until crew chat is real; RadioScreen stays in CrewScreens.
-  // { id: "radio", label: "Radio", title: "Crew Radio" },
+  { id: "radio", label: "Radio", title: "Crew Radio" },
   { id: "progress", label: "Progress", title: "Crew Progress" },
 ];
 const titles = {
   ...Object.fromEntries(tabs.map(({ id, title }) => [id, title])),
   settings: "Settings",
+  admin: "Crew Admin",
 };
 
 export default function AppShell({
@@ -26,6 +26,7 @@ export default function AppShell({
   profileName,
   rank,
   minimap,
+  badges = {},
   children,
 }) {
   const content = useRef(null);
@@ -132,6 +133,11 @@ export default function AppShell({
             onClick={() => onTabChange(id)}
           >
             {label}
+            {badges[id] > 0 && (
+              <span className={styles.badge} aria-label={`${badges[id]} unread`}>
+                {badges[id] > 9 ? "9+" : badges[id]}
+              </span>
+            )}
           </Button>
         ))}
       </nav>

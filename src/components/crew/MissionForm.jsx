@@ -118,7 +118,7 @@ export default function MissionForm({ members, onCreate, spot }) {
           </select>
         </label>
         <span className="form-crew">
-          Invite preview <span>{members.map(({ name }) => name).join(" · ")}</span>
+          Invites go to <span>{members.map(({ name }) => name).join(" · ")}</span>
         </span>
         {error && (
           <p className={styles.error} role="alert">

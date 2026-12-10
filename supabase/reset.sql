@@ -2,6 +2,8 @@
 -- Deletes all crews, profiles and invite codes. Sign-in accounts (auth.users) stay;
 -- delete those under Authentication > Users if you want them gone too.
 
+drop table if exists public.messages;
+drop table if exists public.together_moves;
 drop table if exists public.member_locations;
 drop table if exists public.relationship_events;
 drop table if exists public.favors;
@@ -11,6 +13,28 @@ drop table if exists public.mission_reports;
 drop table if exists public.mission_checkins;
 drop table if exists public.mission_responses;
 drop table if exists public.missions;
+do $$
+begin
+  if to_regclass('cron.job') is not null
+    and exists (select 1 from cron.job where jobname = 'crew-link-hourly') then
+    perform cron.unschedule('crew-link-hourly');
+  end if;
+end
+$$;
+drop function if exists public.my_together_metres();
+drop function if exists public.log_together_move();
+drop function if exists public.metres_between(float8, float8, float8, float8);
+drop function if exists public.check_in_nearby(uuid);
+drop function if exists public.settle_all();
+drop function if exists public.apply_drift(uuid);
+drop function if exists public.reward_checkin_reply();
+drop function if exists public.set_vibe(text);
+drop function if exists public.admin_rename_crew(text);
+drop function if exists public.admin_set_phrases(text[]);
+drop function if exists public.admin_set_admin(uuid, boolean);
+drop function if exists public.admin_remove_member(uuid);
+drop function if exists public.admin_revoke_invite(text);
+drop function if exists public.is_crew_admin();
 drop function if exists public.set_photo(boolean);
 drop function if exists public.cancel_favor(uuid);
 drop function if exists public.confirm_favor(uuid);
