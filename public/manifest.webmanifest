@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "monkee",
-  "short_name": "monkee",
+  "name": "Monkee",
+  "short_name": "Monkee",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -5,46 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#1a141e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="monkee" />
+    <meta name="apple-mobile-web-app-title" content="Monkee" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="description" content="Missions, meetups, and messages for your private crew." />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/splash.jpg" />
+    <link rel="preload" as="image" href="/palms.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Passion+One:wght@700&display=swap"
     />
-    <title>monkee</title>
+    <title>Monkee</title>
   </head>
   <body>
-    <!-- Splash screen until the app draws over it. -->
+    <!-- Splash until the app draws over it: the game-menu gradient and palms. -->
     <div id="root">
       <div
         style="
           position: fixed;
           inset: 0;
           display: grid;
-          place-items: end center;
-          padding-block-end: 18vh;
-          background: #1a141e url(/splash.jpg) center / cover;
+          place-items: center;
+          padding-block-end: 20vh;
+          background:
+            url(/palms.png) right -6vw bottom / auto 82% no-repeat,
+            radial-gradient(circle at 92% -5%, rgb(255 176 222 / 0.22), transparent 60%),
+            linear-gradient(200deg, #8c4885, #633969 45%, #42284d);
         "
       >
         <h1
           style="
             margin: 0;
             font:
-              700 clamp(3rem, 16vw, 5rem) / 1 &quot;Passion One&quot;,
+              700 clamp(3.5rem, 18vw, 6rem) / 1 &quot;Passion One&quot;,
               sans-serif;
             color: #fff;
-            letter-spacing: 0.02em;
-            text-shadow: 0 0 24px #f078b5;
+            text-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
           "
         >
-          monkee
+          Monkee
         </h1>
       </div>
     </div>

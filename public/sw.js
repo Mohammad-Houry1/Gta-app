@@ -1,7 +1,7 @@
 // Keeps the home-screen app opening with bad or no signal: pages try the
 // network first, other files come from the cache and refresh behind the scenes.
 // ponytail: old build files stay cached; bump CACHE to clear them if it grows.
-const CACHE = "crew-link-v3";
+const CACHE = "crew-link-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

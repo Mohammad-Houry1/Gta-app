@@ -34,10 +34,7 @@ function bundleFonts() {
   mkdirSync(fonts);
 
   const faces = [];
-  for (const [slug, family, weights] of [
-    ["barlow-condensed", "Barlow Condensed", [500, 600, 700]],
-    ["poppins", "Poppins", [400, 500, 600]],
-  ]) {
+  for (const [slug, family, weights] of [["passion-one", "Passion One", [700]]]) {
     const source = join(workspace, "node_modules", "@fontsource", slug);
     cpSync(join(source, "LICENSE"), join(fonts, `${slug}-LICENSE.txt`));
     for (const weight of weights) {
@@ -78,13 +75,12 @@ runNpm(
     "@capacitor/geolocation@8",
     // Keeps GPS running with the app in the background (shows a notification).
     "@capacitor-community/background-geolocation@1.3.2",
-    "@fontsource/barlow-condensed@5",
-    "@fontsource/poppins@5",
+    "@fontsource/passion-one@5",
   ],
   workspace,
 );
 
-const config = { appId: "com.houry.crewlink", appName: "monkee", webDir: "dist" };
+const config = { appId: "com.houry.crewlink", appName: "Monkee", webDir: "dist" };
 writeFileSync(join(workspace, "capacitor.config.json"), JSON.stringify(config));
 cpSync(join(root, "dist"), join(workspace, "dist"), { recursive: true });
 bundleFonts();
@@ -106,7 +102,7 @@ writeFileSync(
       '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',
   ),
 );
-// monkee's launcher icons and splash (drawn by scripts/make-art.py).
+// Monkee's launcher icons and splash (drawn by scripts/make-art.py).
 const res = join(android, "app", "src", "main", "res");
 cpSync(join(root, "android-res"), res, {
   recursive: true,

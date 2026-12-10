@@ -405,7 +405,7 @@ export async function watchPosition(onPosition, onError) {
   if (background) {
     const id = await background.addWatcher(
       {
-        backgroundTitle: "monkee",
+        backgroundTitle: "Monkee",
         backgroundMessage: "Sharing your location with your crew.",
         requestPermissions: true,
         stale: false,

@@ -1,7 +1,11 @@
-"""Draws monkee's sunset-palms art: app icons, favicon, Android launcher
-icons and the tall splash / sign-in background. Run: python scripts/make-art.py"""
+"""Draws Monkee's art in the game-menu look the app's settings screen uses: a
+plum-to-magenta gradient with soft palm silhouettes. Writes the app icons,
+favicon, Android launcher icons and splash, and public/palms.png (the palms
+the sign-in screen and web splash lay over a CSS gradient).
+Run: python scripts/make-art.py"""
 
 import math
+import random
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -10,117 +14,138 @@ ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 ANDROID = ROOT / "android-res"
 
-SKY = [(26, 20, 30), (74, 28, 84), (192, 54, 120), (240, 120, 181), (255, 170, 110)]
-SUN_TOP, SUN_BOTTOM = (255, 214, 120), (240, 96, 160)
-SEA_TOP, SEA_BOTTOM = (60, 24, 78), (20, 14, 26)
-PALM = (20, 12, 24)
+# The settings-menu colors in src/styles.css (--settings-top/mid/low/palm).
+TOP, MID, LOW = (140, 72, 133), (99, 57, 105), (66, 40, 77)
+PALM, PALM_DARK = (63, 37, 74), (44, 24, 52)
+GLOW = (255, 176, 222)
+STRIP = (2000, 1100)
+
+# Palms on the strip as (x, trunk height, lean, frond length), in strip fractions.
+FAR = [(0.06, 0.52, 0.012, 0.15), (0.28, 0.44, -0.005, 0.12), (0.56, 0.66, 0.01, 0.14), (0.97, 0.6, -0.015, 0.15)]
+NEAR = [(0.72, 0.8, -0.022, 0.19), (0.88, 0.56, 0.018, 0.16), (0.44, 0.38, 0.008, 0.11)]
 
 
-def lerp(a, b, t):
+def mix(a, b, t):
     return tuple(round(x + (y - x) * t) for x, y in zip(a, b))
 
 
-def ramp(stops, t):
-    t = min(max(t, 0), 1) * (len(stops) - 1)
-    i = min(int(t), len(stops) - 2)
-    return lerp(stops[i], stops[i + 1], t - i)
+def gradient(w, h):
+    """Lightest at the top right, darkest at the bottom left, like the game menu
+    (the CSS twin is linear-gradient(200deg, top, mid 45%, low) plus a glow)."""
+    sw, sh = 64, max(2, round(64 * h / w))
+    small = Image.new("RGB", (sw, sh))
+    px = small.load()
+    dx, dy = math.sin(math.radians(200)), -math.cos(math.radians(200))
+    ends = [x * dx + y * dy for x in (0, w) for y in (0, h)]
+    lo, hi = min(ends), max(ends)
+    diag = math.hypot(w, h)
+    for i in range(sw):
+        for j in range(sh):
+            x, y = (i + 0.5) / sw * w, (j + 0.5) / sh * h
+            t = (x * dx + y * dy - lo) / (hi - lo)
+            color = mix(TOP, MID, t / 0.45) if t < 0.45 else mix(MID, LOW, (t - 0.45) / 0.55)
+            glow = max(0.0, 1 - math.hypot(x - 0.92 * w, y + 0.05 * h) / (0.6 * diag)) ** 2
+            px[i, j] = mix(color, GLOW, 0.22 * glow)
+    return small.resize((w, h), Image.BICUBIC)
 
 
-def palm(draw, base_x, base_y, height, lean, scale):
-    """A trunk curving by `lean`, crowned with drooping fronds."""
-    top = (base_x + lean, base_y - height)
-    ctrl = (base_x + lean * 0.15, base_y - height * 0.55)
+def palm(draw, rnd, x, base, height, lean, crown):
+    """A curved trunk and a crown of arching, feathery fronds with a few dead
+    ones hanging below, drawn as hundreds of jittered leaflets so the blur
+    turns them into the soft masses of the game's menu palms."""
+    top = (x + lean, base - height)
+    ctrl = (x + lean * 0.2, base - height * 0.6)
     left, right = [], []
-    steps = 40
-    for i in range(steps + 1):
-        t = i / steps
-        x = (1 - t) ** 2 * base_x + 2 * (1 - t) * t * ctrl[0] + t * t * top[0]
-        y = (1 - t) ** 2 * base_y + 2 * (1 - t) * t * ctrl[1] + t * t * top[1]
-        width = scale * (14 - 8 * t)
-        left.append((x - width, y))
-        right.append((x + width, y))
-    draw.polygon(left + right[::-1], fill=PALM)
-    for angle in (-165, -140, -112, -80, -52, -25, 5, 200):
-        rad = math.radians(angle)
-        length = scale * (150 if -150 < angle < -20 else 125)
-        upper, lower = [], []
-        for i in range(25):
-            t = i / 24
-            droop = (t**2) * length * 0.55
-            x = top[0] + math.cos(rad) * length * t
-            y = top[1] + math.sin(rad) * length * t * 0.6 + droop
-            width = scale * 16 * math.sin(math.pi * min(t * 1.15, 1))
-            upper.append((x, y - width))
-            lower.append((x, y + width * 0.6))
-        draw.polygon(upper + lower[::-1], fill=PALM)
-    draw.ellipse([top[0] - 9 * scale, top[1] - 9 * scale, top[0] + 9 * scale, top[1] + 9 * scale], fill=PALM)
+    for i in range(31):
+        t = i / 30
+        px = (1 - t) ** 2 * x + 2 * (1 - t) * t * ctrl[0] + t * t * top[0]
+        py = (1 - t) ** 2 * base + 2 * (1 - t) * t * ctrl[1] + t * t * top[1]
+        half = height * (0.02 - 0.009 * t)
+        left.append((px - half, py))
+        right.append((px + half, py))
+    draw.polygon(left + right[::-1], fill=255)
+    fronds = [(-185 + 190 * i / 18 + rnd.uniform(-10, 10), 1.0) for i in range(19)]
+    fronds += [(rnd.uniform(65, 115), 0.55) for _ in range(3)]
+    for degrees, size in fronds:
+        angle = math.radians(degrees)
+        length = crown * size * rnd.uniform(0.8, 1.15)
+        droop = rnd.uniform(0.6, 1.0) if size == 1.0 else 0.1
+
+        def at(t, a=angle, l=length, d=droop):
+            return (top[0] + math.cos(a) * l * t, top[1] + math.sin(a) * l * t + d * l * t * t)
+
+        draw.line([at(k / 20) for k in range(21)], fill=255, width=max(1, round(length * 0.016)))
+        for k in range(2, 46):
+            t = k / 46
+            sx, sy = at(t)
+            tx, ty = math.cos(angle), math.sin(angle) + 2 * droop * t
+            norm = math.hypot(tx, ty)
+            tx, ty = tx / norm, ty / norm
+            leaflet = length * 0.3 * math.sin(math.pi * min(t * 1.1, 1)) ** 0.7 * (1 - 0.35 * t)
+            for side in (1, -1):
+                # Forward along the frond, out to the side, and pulled down.
+                spread = 0.75 + rnd.uniform(-0.25, 0.25)
+                ux = tx * 0.6 - ty * side * spread
+                uy = ty * 0.6 + tx * side * spread + rnd.uniform(0.5, 1.1)
+                norm = math.hypot(ux, uy)
+                reach = leaflet * rnd.uniform(0.75, 1.15)
+                end = (sx + ux / norm * reach, sy + uy / norm * reach)
+                draw.line([(sx, sy), end], fill=255, width=max(1, round(length * 0.009)))
+    r = crown * 0.05
+    draw.ellipse([top[0] - r, top[1] - r, top[0] + r, top[1] + r], fill=255)
 
 
-def scene(width, height, horizon=0.66, sun_size=0.42, palms=True):
-    """Sky gradient, striped sun on the horizon, dark sea and two palms."""
-    image = Image.new("RGB", (width, height))
-    draw = ImageDraw.Draw(image)
-    line = round(height * horizon)
-    for y in range(line):
-        draw.line([(0, y), (width, y)], fill=ramp(SKY, y / line))
-    sun_r = round(min(width, height) * sun_size / 2)
-    cx, cy = width // 2, line
-    sun = Image.new("RGB", (width, height))
-    sun_draw = ImageDraw.Draw(sun)
-    for y in range(cy - sun_r, cy + 1):
-        t = (y - (cy - sun_r)) / sun_r
-        sun_draw.line([(0, y), (width, y)], fill=lerp(SUN_TOP, SUN_BOTTOM, t))
-    mask = Image.new("L", (width, height))
-    mask_draw = ImageDraw.Draw(mask)
-    mask_draw.ellipse([cx - sun_r, cy - sun_r, cx + sun_r, cy + sun_r], fill=255)
-    # Retro stripes cut through the lower half of the sun.
-    stripes = 5
-    for i in range(stripes):
-        y = cy - sun_r * (0.08 + 0.5 * i / stripes)
-        mask_draw.rectangle([0, y, width, y + sun_r * (0.02 + 0.012 * i)], fill=0)
-    image.paste(sun, (0, 0), mask)
-    for y in range(line, height):
-        draw.line([(0, y), (width, y)], fill=lerp(SEA_TOP, SEA_BOTTOM, (y - line) / max(1, height - line)))
-    # Sun glints on the water.
-    for i in range(6):
-        y = line + (height - line) * (0.08 + i * 0.12)
-        half = sun_r * (0.8 - i * 0.12)
-        draw.line([(cx - half, y), (cx + half, y)], fill=(240, 120, 181), width=max(1, round(height / 260)))
-    if palms:
-        unit = min(width, height) / 1024
-        palm(draw, width * 0.2, height, height * 0.62, width * 0.07, unit * 2.2)
-        palm(draw, width * 0.86, height, height * 0.5, -width * 0.05, unit * 1.8)
+def grove(w, h, near=PALM):
+    """Two depths of palms on a transparent strip: hazy far ones, sharper near ones."""
+    out = Image.new("RGBA", (w, h))
+    for trees, color, alpha, blur, seed in ((FAR, PALM, 0.45, 9, 1), (NEAR, near, 0.85, 4.5, 2)):
+        mask = Image.new("L", (w, h))
+        draw = ImageDraw.Draw(mask)
+        rnd = random.Random(seed)
+        for x, height, lean, crown in trees:
+            palm(draw, rnd, x * w, h * 1.02, height * h, lean * w, crown * w)
+        mask = mask.filter(ImageFilter.GaussianBlur(blur * w / 2000))
+        layer = Image.new("RGBA", (w, h), color + (0,))
+        layer.putalpha(mask.point(lambda v, a=alpha: round(v * a)))
+        out = Image.alpha_composite(out, layer)
+    return out
+
+
+def scene(w, h, strip, height=0.82, offset=0.06):
+    """The gradient with the palms `height` of the screen tall, pinned bottom
+    right and pushed `offset` past the right edge, as the sign-in CSS does."""
+    image = gradient(w, h)
+    sh = round(h * height)
+    sw = round(strip.width * sh / strip.height)
+    palms = strip.resize((sw, sh), Image.LANCZOS)
+    image.paste(palms, (round(w + w * offset - sw), h - sh), palms)
     return image
 
 
-def save_icon(image, size, path):
-    image.resize((size, size), Image.LANCZOS).save(path, optimize=True)
-
-
 def main():
-    icon = scene(2048, 2048).filter(ImageFilter.SMOOTH)
-    save_icon(icon, 512, PUBLIC / "icon-512.png")
-    save_icon(icon, 192, PUBLIC / "icon-192.png")
-    save_icon(icon, 180, PUBLIC / "apple-touch-icon.png")
-    icon.resize((64, 64), Image.LANCZOS).save(PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    strip = grove(*STRIP)
+    strip.resize((1400, 770), Image.LANCZOS).save(PUBLIC / "palms.png", optimize=True)
 
-    # Tall art for the splash screen and the sign-in background.
-    tall = scene(1080, 1920, horizon=0.62, sun_size=0.62)
-    tall.save(PUBLIC / "splash.jpg", quality=84, optimize=True)
+    icon = scene(1024, 1024, grove(*STRIP, near=PALM_DARK), height=0.82, offset=0.12)
+    for size, name in ((512, "icon-512.png"), (192, "icon-192.png"), (180, "apple-touch-icon.png")):
+        icon.resize((size, size), Image.LANCZOS).save(PUBLIC / name, optimize=True)
+    icon.resize((64, 64), Image.LANCZOS).save(
+        PUBLIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)]
+    )
 
-    # Android launcher icons (legacy and adaptive foreground) and splash.
+    # Android launcher icons (legacy, round and adaptive foreground) and splash.
     for folder, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
         out = ANDROID / f"mipmap-{folder}"
         out.mkdir(parents=True, exist_ok=True)
-        save_icon(icon, size, out / "ic_launcher.png")
+        icon.resize((size, size), Image.LANCZOS).save(out / "ic_launcher.png")
         round_mask = Image.new("L", (size, size))
         ImageDraw.Draw(round_mask).ellipse([0, 0, size - 1, size - 1], fill=255)
         round_icon = icon.resize((size, size), Image.LANCZOS)
         round_icon.putalpha(round_mask)
         round_icon.save(out / "ic_launcher_round.png")
-        save_icon(icon, round(size * 2.25), out / "ic_launcher_foreground.png")
-    tall.resize((720, 1280), Image.LANCZOS).save(ANDROID / "splash.png", optimize=True)
-    scene(1280, 720, horizon=0.62, sun_size=0.62).save(ANDROID / "splash-land.png", optimize=True)
+        icon.resize((round(size * 2.25),) * 2, Image.LANCZOS).save(out / "ic_launcher_foreground.png")
+    scene(720, 1280, strip).save(ANDROID / "splash.png", optimize=True)
+    scene(1280, 720, strip).save(ANDROID / "splash-land.png", optimize=True)
 
 
 if __name__ == "__main__":
