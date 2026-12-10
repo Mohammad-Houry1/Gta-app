@@ -43,3 +43,6 @@ google-services.json
 
 # Local Claude Code settings (dev server preview)
 .claude/
+
+# Supabase CLI cache (linked project info)
+supabase/.temp/
