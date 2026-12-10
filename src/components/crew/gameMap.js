@@ -399,6 +399,35 @@ export async function gpsGranted() {
 
 export async function watchPosition(onPosition, onError) {
   const options = { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 };
+  // Android app: keeps sharing while the app is in the background, with a
+  // notification. Stops when the app is swiped away.
+  const background = globalThis.Capacitor?.Plugins?.BackgroundGeolocation;
+  if (background) {
+    const id = await background.addWatcher(
+      {
+        backgroundTitle: "monkee",
+        backgroundMessage: "Sharing your location with your crew.",
+        requestPermissions: true,
+        stale: false,
+        distanceFilter: 15,
+      },
+      (location, error) => {
+        if (location) {
+          const { longitude, latitude, accuracy, bearing, time } = location;
+          onPosition({
+            coords: { longitude, latitude, accuracy, heading: bearing },
+            timestamp: time ?? Date.now(),
+          });
+        } else if (error?.code === "NOT_AUTHORIZED") {
+          onError(
+            new Error("Allow location access in your phone settings to share your location."),
+          );
+        } else if (error) onError(error);
+      },
+    );
+    return () => background.removeWatcher({ id }).catch(() => {});
+  }
+
   const native = globalThis.Capacitor?.Plugins?.Geolocation;
   if (native) {
     const permission = await native.checkPermissions();

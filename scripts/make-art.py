@@ -1,4 +1,4 @@
-"""Draws The Crew's sunset-palms art: app icons, favicon, Android launcher
+"""Draws monkee's sunset-palms art: app icons, favicon, Android launcher
 icons and the tall splash / sign-in background. Run: python scripts/make-art.py"""
 
 import math

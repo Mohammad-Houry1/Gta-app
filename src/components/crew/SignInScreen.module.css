@@ -18,7 +18,6 @@
     700 clamp(3rem, 16vw, 5rem) / 1 "Passion One",
     var(--font-display);
   letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: #fff;
   text-shadow: 0 0 24px var(--primary);
 }

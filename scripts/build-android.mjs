@@ -76,13 +76,15 @@ runNpm(
     `@capacitor/cli@${platformVersion}`,
     `@capacitor/android@${platformVersion}`,
     "@capacitor/geolocation@8",
+    // Keeps GPS running with the app in the background (shows a notification).
+    "@capacitor-community/background-geolocation@1.3.2",
     "@fontsource/barlow-condensed@5",
     "@fontsource/poppins@5",
   ],
   workspace,
 );
 
-const config = { appId: "com.houry.crewlink", appName: "The Crew", webDir: "dist" };
+const config = { appId: "com.houry.crewlink", appName: "monkee", webDir: "dist" };
 writeFileSync(join(workspace, "capacitor.config.json"), JSON.stringify(config));
 cpSync(join(root, "dist"), join(workspace, "dist"), { recursive: true });
 bundleFonts();
@@ -98,10 +100,13 @@ writeFileSync(
   manifestText.replace(
     "<application",
     '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    ' +
-      '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <application',
+      '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    ' +
+      '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    ' +
+      '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />\n    ' +
+      '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',
   ),
 );
-// The Crew's launcher icons and splash (drawn by scripts/make-art.py).
+// monkee's launcher icons and splash (drawn by scripts/make-art.py).
 const res = join(android, "app", "src", "main", "res");
 cpSync(join(root, "android-res"), res, {
   recursive: true,

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "The Crew",
-  "short_name": "The Crew",
+  "name": "monkee",
+  "short_name": "monkee",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

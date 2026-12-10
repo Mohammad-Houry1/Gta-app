@@ -708,7 +708,7 @@ export default function CrewApp() {
             }}
             onAlertPreview={() => {
               notify("MISSION INVITE · Alerts are on");
-              systemAlert("The Crew", "Mission alerts are on");
+              systemAlert("monkee", "Mission alerts are on");
             }}
           />
         )}
