@@ -20,6 +20,7 @@ import MissionResult from "./MissionResult";
 import { FavorCards } from "./Favors";
 import useCrewPresence from "./useCrewPresence";
 import useCrewTime from "./useCrewTime";
+import { forgetPush, usePush } from "./usePush";
 import SignInScreen from "./SignInScreen";
 
 // useState that survives a reload, kept in this phone's storage.
@@ -394,6 +395,7 @@ export default function CrewApp() {
   // XP from the server's ledger (docs/game-rules.md).
   const rank = crewRank(live.crewXp);
   // Heat zones (mission spots plus time together) and distance together.
+  usePush(userId);
   const together = useCrewTime(userId, missionsLoading ? null : live.hotspots);
   // LEVEL UP and CREW RANK UP pop-ups when XP crosses a threshold after the app opened.
   const myLevel = playerLevel(live.xpOf(userId)).level;
@@ -524,7 +526,7 @@ export default function CrewApp() {
   }
 
   function signOut() {
-    supabase.auth.signOut();
+    forgetPush(() => supabase.auth.signOut());
     setRoster(null);
     setAccountName("");
     setModal(null);

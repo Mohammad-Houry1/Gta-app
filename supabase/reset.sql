@@ -2,6 +2,9 @@
 -- Deletes all crews, profiles and invite codes. Sign-in accounts (auth.users) stay;
 -- delete those under Authentication > Users if you want them gone too.
 
+drop table if exists public.push_tokens cascade;
+drop function if exists public.register_push_token(text, text);
+drop function if exists public.unregister_push_token(text);
 drop table if exists public.messages;
 drop table if exists public.together_totals;
 drop table if exists public.together_moves;

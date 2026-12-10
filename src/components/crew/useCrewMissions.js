@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { zoneAround } from "./gameMap";
 import { supabase } from "./supabase";
+import { notifyCrew } from "./usePush";
 
 const missionDate = new Intl.DateTimeFormat("en-LB", {
   month: "short",
@@ -123,6 +124,7 @@ export default function useCrewMissions(userId, roster) {
     const { data, error } = await supabase.from("missions").insert(fields).select("id").single();
     if (error) return error;
     onId?.(data.id);
+    notifyCrew("mission", data.id);
     // The creator is in by default.
     return run(
       supabase.from("mission_responses").insert({ mission_id: data.id, status: "accepted" }),

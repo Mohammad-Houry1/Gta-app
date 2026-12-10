@@ -27,6 +27,8 @@ Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_MAPBOX_TOKEN` in `.e
 
 Distance together and heat zones come from shared locations: while two crew members share their location within 150 m of each other, `09-together.sql` logs how far and how long they move together.
 
+Push notifications (Android app): `11-push.sql` stores each phone's push address, and the `send-push` function in `supabase/functions/` sends new missions and Radio messages to the crew. The function needs the Supabase secret `FIREBASE_SERVICE_ACCOUNT` (the Firebase service account JSON).
+
 ## Art
 
 The source images live in `art/`: `splash-portrait.jpg` (1290×2796), `splash-wide.jpg` (2560×1440), `app-icon.png` (1024×1024), `monkee-logo.png` (transparent) and `notification-icon.png` (white on transparent, 96×96). After changing any of them, run `python scripts/make-art.py` to remake the web images, app icons, favicon and Android icons.

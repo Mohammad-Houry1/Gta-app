@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
+import { notifyCrew } from "./usePush";
 
 const page = 100;
 const readKey = (userId) => `crew-link:radio-read:${userId}`;
@@ -93,7 +94,9 @@ export default function useCrewRadio(userId) {
       .select()
       .single();
     if (error) return error;
-    if (data) setMessages((current) => merge(current, [data]));
+    if (!data) return;
+    setMessages((current) => merge(current, [data]));
+    notifyCrew("message", data.id);
   }
 
   async function setVibe(vibe) {
