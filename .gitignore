@@ -37,3 +37,9 @@ docs/comparison/
 
 .vercel
 .env*
+
+# Firebase config for the Android app (push); not a secret, but kept out of git
+google-services.json
+
+# Local Claude Code settings (dev server preview)
+.claude/

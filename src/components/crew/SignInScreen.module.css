@@ -1,26 +1,30 @@
-/* The game-menu look the app's settings use: a plum-to-magenta gradient with
-   soft palm silhouettes (public/palms.png, drawn by scripts/make-art.py). The
-   form sits on frosted glass near the bottom, where a thumb reaches it. */
+/* Your splash art behind the Monkee logo (art/, sized by scripts/make-art.py);
+   the form sits on frosted glass near the bottom, where a thumb reaches it. */
 .screen {
   display: grid;
-  align-content: end;
+  grid-template-rows: 1fr auto;
   justify-items: center;
   gap: 22px;
   min-block-size: 100dvh;
   padding: 24px 16px max(28px, env(safe-area-inset-bottom));
-  background:
-    url(/palms.png) right -6vw bottom / auto 82% no-repeat,
-    radial-gradient(circle at 92% -5%, rgb(255 176 222 / 0.22), transparent 60%),
-    linear-gradient(200deg, var(--settings-top), var(--settings-mid) 45%, var(--settings-low));
+  background: #4d3454 url(/splash-portrait.webp) center bottom / cover;
+}
+
+@media (orientation: landscape) {
+  .screen {
+    background-image: url(/splash-wide.webp);
+  }
 }
 
 .brand {
+  align-self: center;
   margin: 0;
-  font:
-    700 clamp(3.5rem, 18vw, 6rem) / 1 "Passion One",
-    var(--font-display);
-  color: #fff;
-  text-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+  line-height: 0;
+}
+
+.logo {
+  inline-size: min(78vw, 440px);
+  block-size: auto;
 }
 
 .card {

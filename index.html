@@ -11,7 +11,9 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/palms.png" />
+    <link rel="preload" as="image" href="/splash-portrait.webp" media="(max-aspect-ratio: 1/1)" />
+    <link rel="preload" as="image" href="/splash-wide.webp" media="(min-aspect-ratio: 1/1)" />
+    <link rel="preload" as="image" href="/monkee-logo.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -19,35 +21,44 @@
       href="https://fonts.googleapis.com/css2?family=Passion+One:wght@700&display=swap"
     />
     <title>Monkee</title>
-  </head>
-  <body>
-    <!-- Splash until the app draws over it: the game-menu gradient and palms. -->
-    <div id="root">
-      <div
-        style="
-          position: fixed;
-          inset: 0;
-          display: grid;
-          place-items: center;
-          padding-block-end: 20vh;
+    <style>
+      .boot-splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding-block-end: 20vh;
+        background:
+          url(/splash-portrait.webp) center bottom / cover no-repeat,
+          radial-gradient(circle at 92% -5%, rgb(255 176 222 / 0.22), transparent 60%),
+          linear-gradient(200deg, #8c4885, #633969 45%, #42284d);
+      }
+      @media (min-aspect-ratio: 1/1) {
+        .boot-splash {
           background:
-            url(/palms.png) right -6vw bottom / auto 82% no-repeat,
+            url(/splash-wide.webp) center bottom / cover no-repeat,
             radial-gradient(circle at 92% -5%, rgb(255 176 222 / 0.22), transparent 60%),
             linear-gradient(200deg, #8c4885, #633969 45%, #42284d);
-        "
-      >
-        <h1
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Splash until the app draws over it: portrait/wide backdrop and Monkee logo. -->
+    <div id="root">
+      <div class="boot-splash">
+        <img
+          src="/monkee-logo.webp"
+          alt="Monkee"
+          width="1600"
+          height="555"
           style="
-            margin: 0;
-            font:
-              700 clamp(3.5rem, 18vw, 6rem) / 1 &quot;Passion One&quot;,
-              sans-serif;
-            color: #fff;
-            text-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+            display: block;
+            inline-size: clamp(220px, 62vw, 340px);
+            block-size: auto;
+            filter: drop-shadow(0 10px 26px rgb(0 0 0 / 0.35));
           "
-        >
-          Monkee
-        </h1>
+        />
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

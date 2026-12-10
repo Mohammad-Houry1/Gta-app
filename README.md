@@ -13,7 +13,7 @@ Serve the build over HTTPS to add it to your phone home screen. It launches in s
 
 ## Android test install
 
-With Android Studio's SDK (API 36), JDK 21, and Node.js 24 installed, run `npm run build:android`. It packages the frontend as `dist-native/CrewLink.apk`. The installer bundles the app and its fonts. Live street tiles need internet. On the Map screen, **Use my location** starts foreground GPS on that device, and turning on Ghost Mode pauses it.
+With Android Studio's SDK (API 36), JDK 21, and Node.js 24 installed, run `npm run build:android`. It packages the frontend as `dist-native/Monkee.apk`. The installer bundles the app and its fonts. Live street tiles need internet. On the Map screen, **Use my location** starts foreground GPS on that device, and turning on Ghost Mode pauses it.
 
 ## Product docs
 
@@ -26,3 +26,7 @@ With Android Studio's SDK (API 36), JDK 21, and Node.js 24 installed, run `npm r
 Put `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` and `VITE_MAPBOX_TOKEN` in `.env.local`. In Supabase > SQL Editor, run `supabase/setup.sql`, then each numbered file in `supabase/` in order. `supabase/reset.sql` removes everything so you can start again.
 
 Distance together and heat zones come from shared locations: while two crew members share their location within 150 m of each other, `09-together.sql` logs how far and how long they move together.
+
+## Art
+
+The source images live in `art/`: `splash-portrait.jpg` (1290×2796), `splash-wide.jpg` (2560×1440), `app-icon.png` (1024×1024), `monkee-logo.png` (transparent) and `notification-icon.png` (white on transparent, 96×96). After changing any of them, run `python scripts/make-art.py` to remake the web images, app icons, favicon and Android icons.

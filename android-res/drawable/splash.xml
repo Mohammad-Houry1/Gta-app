@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monkee's launch background: the game-menu gradient, drawn by Android at
+     any screen size, so it is never stretched or pixelated. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:type="linear"
+        android:angle="90"
+        android:startColor="#4D3454"
+        android:centerColor="#774D6E"
+        android:endColor="#864B74" />
+</shape>

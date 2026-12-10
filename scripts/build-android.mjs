@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,6 +76,7 @@ runNpm(
     "@capacitor/geolocation@8",
     // Keeps GPS running with the app in the background (shows a notification).
     "@capacitor-community/background-geolocation@1.3.2",
+    "@capacitor/push-notifications@8",
     "@fontsource/passion-one@5",
   ],
   workspace,
@@ -93,27 +95,41 @@ const manifest = join(android, "app", "src", "main", "AndroidManifest.xml");
 const manifestText = readFileSync(manifest, "utf8");
 writeFileSync(
   manifest,
-  manifestText.replace(
-    "<application",
-    '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    ' +
-      '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    ' +
-      '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    ' +
-      '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />\n    ' +
-      '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',
+  manifestText
+    .replace(
+      "<application",
+      '<uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    ' +
+        '<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    ' +
+        '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    ' +
+        '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />\n    ' +
+        '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',
+    )
+    .replace(
+      "</application>",
+      '    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_monkee" />\n    </application>',
+    ),
+);
+// Monkee's launcher icons, Android 12+ launch icon and launch gradient
+// (scripts/make-art.py, android-res/drawable/splash.xml). The template's
+// splash.png bitmaps go: Android stretched them to every screen shape.
+const res = join(android, "app", "src", "main", "res");
+for (const folder of readdirSync(res)) {
+  if (folder.startsWith("drawable")) rmSync(join(res, folder, "splash.png"), { force: true });
+}
+cpSync(join(root, "android-res"), res, { recursive: true });
+const styles = join(res, "values", "styles.xml");
+writeFileSync(
+  styles,
+  readFileSync(styles, "utf8").replace(
+    '<item name="android:background">@drawable/splash</item>',
+    '<item name="android:background">@drawable/splash</item>\n' +
+      '        <item name="windowSplashScreenBackground">#4D3454</item>\n' +
+      '        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>',
   ),
 );
-// Monkee's launcher icons and splash (drawn by scripts/make-art.py).
-const res = join(android, "app", "src", "main", "res");
-cpSync(join(root, "android-res"), res, {
-  recursive: true,
-  filter: (source) => !source.endsWith("splash.png") && !source.endsWith("splash-land.png"),
-});
-for (const folder of readdirSync(res)) {
-  if (!folder.startsWith("drawable")) continue;
-  if (!existsSync(join(res, folder, "splash.png"))) continue;
-  const art = folder.includes("land") ? "splash-land.png" : "splash.png";
-  cpSync(join(root, "android-res", art), join(res, folder, "splash.png"));
-}
+// Push: the template applies Firebase when app/google-services.json exists.
+const firebase = join(root, "google-services.json");
+if (existsSync(firebase)) cpSync(firebase, join(android, "app", "google-services.json"));
 run(process.execPath, [capacitor, "sync", "android"], workspace);
 if (process.platform === "win32") {
   // Full path: Windows may not search the current folder for commands.
@@ -126,6 +142,8 @@ const output = join(root, "dist-native");
 mkdirSync(output, { recursive: true });
 cpSync(
   join(android, "app", "build", "outputs", "apk", "debug", "app-debug.apk"),
-  join(output, "CrewLink.apk"),
+  join(output, "Monkee.apk"),
 );
-console.log("Android installer: " + join(output, "CrewLink.apk"));
+console.log("Android installer: " + join(output, "Monkee.apk"));
+// The temporary Android project is ~75 MB; a failed build keeps it for debugging.
+rmSync(workspace, { recursive: true, force: true });

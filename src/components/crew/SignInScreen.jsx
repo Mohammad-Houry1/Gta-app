@@ -1,3 +1,4 @@
+// cspell:ignore Monkee
 import CrewAccount from "./CrewAccount";
 import styles from "./SignInScreen.module.css";
 
@@ -6,7 +7,15 @@ import styles from "./SignInScreen.module.css";
 export default function SignInScreen({ checking, onEnter, notify }) {
   return (
     <main className={styles.screen}>
-      <h1 className={styles.brand}>Monkee</h1>
+      <h1 className={styles.brand}>
+        <img
+          className={styles.logo}
+          src="/monkee-logo.webp"
+          alt="Monkee"
+          width="1600"
+          height="555"
+        />
+      </h1>
       <div className={styles.card}>
         {checking ? (
           <p role="status">Connecting to your crew…</p>
